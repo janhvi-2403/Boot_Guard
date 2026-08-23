@@ -1,0 +1,738 @@
+
+======================================================================
+BOOTGUARD BOSS LINUX CAPABILITY AUDIT
+======================================================================
+Audit time: 2026-08-23 18:51:56.930836
+
+
+======================================================================
+1. OPERATING SYSTEM
+======================================================================
+PRETTY_NAME="BOSS GNU/Linux 10 (pragya)"
+NAME="BOSS GNU/Linux"
+VERSION_ID="10"
+VERSION="10 (pragya)"
+VERSION_CODENAME=pragya
+ID=boss
+HOME_URL="https://bosslinux.in/"
+SUPPORT_URL="https://bosslinux.in/support"
+BUG_REPORT_URL="https://bosslinux.in/"
+
+
+======================================================================
+2. KERNEL
+======================================================================
+Linux boss 6.1.0-51-amd64 #1 SMP PREEMPT_DYNAMIC Debian 6.1.177-1 (2026-07-16) x86_64 GNU/Linux
+
+
+======================================================================
+3. ARCHITECTURE
+======================================================================
+x86_64
+
+
+======================================================================
+4. CPU
+======================================================================
+Architecture:                            x86_64
+CPU op-mode(s):                          32-bit, 64-bit
+Address sizes:                           39 bits physical, 48 bits virtual
+Byte Order:                              Little Endian
+CPU(s):                                  2
+On-line CPU(s) list:                     0,1
+Vendor ID:                               GenuineIntel
+Model name:                              11th Gen Intel(R) Core(TM) i3-1115G4 @ 3.00GHz
+CPU family:                              6
+Model:                                   140
+Thread(s) per core:                      1
+Core(s) per socket:                      2
+Socket(s):                               1
+Stepping:                                2
+BogoMIPS:                                5990.39
+Flags:                                   fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx rdtscp lm constant_tsc rep_good nopl xtopology nonstop_tsc cpuid tsc_known_freq pni pclmulqdq ssse3 fma cx16 pcid sse4_1 sse4_2 movbe popcnt aes xsave avx f16c rdrand hypervisor lahf_lm abm 3dnowprefetch invpcid_single ibrs_enhanced fsgsbase bmi1 avx2 bmi2 invpcid rdseed adx clflushopt sha_ni arat md_clear flush_l1d arch_capabilities
+Hypervisor vendor:                       KVM
+Virtualization type:                     full
+L1d cache:                               96 KiB (2 instances)
+L1i cache:                               64 KiB (2 instances)
+L2 cache:                                2.5 MiB (2 instances)
+L3 cache:                                12 MiB (2 instances)
+NUMA node(s):                            1
+NUMA node0 CPU(s):                       0,1
+Vulnerability Gather data sampling:      Unknown: Dependent on hypervisor status
+
+
+======================================================================
+5. UEFI
+======================================================================
+NOT AVAILABLE
+
+
+======================================================================
+6. SECURE BOOT
+======================================================================
+mokutil NOT INSTALLED
+
+
+======================================================================
+7. TPM
+======================================================================
+total 0
+drwxr-xr-x  2 root root 0 Aug 23 12:13 .
+drwxr-xr-x 55 root root 0 Aug 23 12:13 ..
+
+
+======================================================================
+8. TPM DEVICES
+======================================================================
+NO OUTPUT
+
+
+======================================================================
+9. TPM TOOLS
+======================================================================
+tpm2-tools NOT INSTALLED
+
+
+======================================================================
+11. BOOT FILES
+======================================================================
+/boot/config-6.1.0-10-amd64
+/boot/config-6.1.0-51-amd64
+/boot/grub/fonts/unicode.pf2
+/boot/grub/grub.cfg
+/boot/grub/grubenv
+/boot/grub/i386-pc/915resolution.mod
+/boot/grub/i386-pc/acpi.mod
+/boot/grub/i386-pc/adler32.mod
+/boot/grub/i386-pc/affs.mod
+/boot/grub/i386-pc/afs.mod
+/boot/grub/i386-pc/afsplitter.mod
+/boot/grub/i386-pc/ahci.mod
+/boot/grub/i386-pc/all_video.mod
+/boot/grub/i386-pc/aout.mod
+/boot/grub/i386-pc/archelp.mod
+/boot/grub/i386-pc/ata.mod
+/boot/grub/i386-pc/at_keyboard.mod
+/boot/grub/i386-pc/backtrace.mod
+/boot/grub/i386-pc/bfs.mod
+/boot/grub/i386-pc/biosdisk.mod
+/boot/grub/i386-pc/bitmap.mod
+/boot/grub/i386-pc/bitmap_scale.mod
+/boot/grub/i386-pc/blocklist.mod
+/boot/grub/i386-pc/boot.img
+/boot/grub/i386-pc/boot.mod
+/boot/grub/i386-pc/bsd.mod
+/boot/grub/i386-pc/bswap_test.mod
+/boot/grub/i386-pc/btrfs.mod
+/boot/grub/i386-pc/bufio.mod
+/boot/grub/i386-pc/cat.mod
+/boot/grub/i386-pc/cbfs.mod
+/boot/grub/i386-pc/cbls.mod
+/boot/grub/i386-pc/cbmemc.mod
+/boot/grub/i386-pc/cbtable.mod
+/boot/grub/i386-pc/cbtime.mod
+/boot/grub/i386-pc/chain.mod
+/boot/grub/i386-pc/cmdline_cat_test.mod
+/boot/grub/i386-pc/cmosdump.mod
+/boot/grub/i386-pc/cmostest.mod
+/boot/grub/i386-pc/cmp.mod
+/boot/grub/i386-pc/cmp_test.mod
+/boot/grub/i386-pc/command.lst
+/boot/grub/i386-pc/configfile.mod
+/boot/grub/i386-pc/core.img
+/boot/grub/i386-pc/cpio_be.mod
+/boot/grub/i386-pc/cpio.mod
+/boot/grub/i386-pc/cpuid.mod
+/boot/grub/i386-pc/crc64.mod
+/boot/grub/i386-pc/cryptodisk.mod
+/boot/grub/i386-pc/crypto.lst
+/boot/grub/i386-pc/crypto.mod
+/boot/grub/i386-pc/cs5536.mod
+/boot/grub/i386-pc/ctz_test.mod
+/boot/grub/i386-pc/datehook.mod
+/boot/grub/i386-pc/date.mod
+/boot/grub/i386-pc/datetime.mod
+/boot/grub/i386-pc/diskfilter.mod
+/boot/grub/i386-pc/disk.mod
+/boot/grub/i386-pc/div.mod
+/boot/grub/i386-pc/div_test.mod
+/boot/grub/i386-pc/dm_nv.mod
+/boot/grub/i386-pc/drivemap.mod
+/boot/grub/i386-pc/echo.mod
+/boot/grub/i386-pc/efiemu32.o
+/boot/grub/i386-pc/efiemu64.o
+/boot/grub/i386-pc/efiemu.mod
+/boot/grub/i386-pc/ehci.mod
+/boot/grub/i386-pc/elf.mod
+/boot/grub/i386-pc/eval.mod
+/boot/grub/i386-pc/exfat.mod
+/boot/grub/i386-pc/exfctest.mod
+/boot/grub/i386-pc/ext2.mod
+/boot/grub/i386-pc/extcmd.mod
+/boot/grub/i386-pc/f2fs.mod
+/boot/grub/i386-pc/fat.mod
+/boot/grub/i386-pc/file.mod
+/boot/grub/i386-pc/font.mod
+/boot/grub/i386-pc/freedos.mod
+/boot/grub/i386-pc/fshelp.mod
+/boot/grub/i386-pc/fs.lst
+/boot/grub/i386-pc/functional_test.mod
+/boot/grub/i386-pc/gcry_arcfour.mod
+/boot/grub/i386-pc/gcry_blowfish.mod
+/boot/grub/i386-pc/gcry_camellia.mod
+/boot/grub/i386-pc/gcry_cast5.mod
+/boot/grub/i386-pc/gcry_crc.mod
+/boot/grub/i386-pc/gcry_des.mod
+/boot/grub/i386-pc/gcry_dsa.mod
+/boot/grub/i386-pc/gcry_idea.mod
+/boot/grub/i386-pc/gcry_md4.mod
+/boot/grub/i386-pc/gcry_md5.mod
+/boot/grub/i386-pc/gcry_rfc2268.mod
+/boot/grub/i386-pc/gcry_rijndael.mod
+/boot/grub/i386-pc/gcry_rmd160.mod
+/boot/grub/i386-pc/gcry_rsa.mod
+/boot/grub/i386-pc/gcry_seed.mod
+/boot/grub/i386-pc/gcry_serpent.mod
+/boot/grub/i386-pc/gcry_sha1.mod
+/boot/grub/i386-pc/gcry_sha256.mod
+/boot/grub/i386-pc/gcry_sha512.mod
+/boot/grub/i386-pc/gcry_tiger.mod
+/boot/grub/i386-pc/gcry_twofish.mod
+/boot/grub/i386-pc/gcry_whirlpool.mod
+/boot/grub/i386-pc/gdb.mod
+/boot/grub/i386-pc/geli.mod
+/boot/grub/i386-pc/gettext.mod
+/boot/grub/i386-pc/gfxmenu.mod
+/boot/grub/i386-pc/gfxterm_background.mod
+/boot/grub/i386-pc/gfxterm_menu.mod
+/boot/grub/i386-pc/gfxterm.mod
+/boot/grub/i386-pc/gptsync.mod
+/boot/grub/i386-pc/gzio.mod
+/boot/grub/i386-pc/halt.mod
+/boot/grub/i386-pc/hashsum.mod
+/boot/grub/i386-pc/hdparm.mod
+/boot/grub/i386-pc/hello.mod
+/boot/grub/i386-pc/help.mod
+/boot/grub/i386-pc/hexdump.mod
+/boot/grub/i386-pc/hfs.mod
+/boot/grub/i386-pc/hfspluscomp.mod
+/boot/grub/i386-pc/hfsplus.mod
+/boot/grub/i386-pc/http.mod
+/boot/grub/i386-pc/hwmatch.mod
+/boot/grub/i386-pc/iorw.mod
+/boot/grub/i386-pc/iso9660.mod
+/boot/grub/i386-pc/jfs.mod
+/boot/grub/i386-pc/jpeg.mod
+/boot/grub/i386-pc/json.mod
+/boot/grub/i386-pc/keylayouts.mod
+/boot/grub/i386-pc/keystatus.mod
+/boot/grub/i386-pc/ldm.mod
+/boot/grub/i386-pc/legacycfg.mod
+/boot/grub/i386-pc/legacy_password_test.mod
+/boot/grub/i386-pc/linux16.mod
+/boot/grub/i386-pc/linux.mod
+/boot/grub/i386-pc/loadenv.mod
+/boot/grub/i386-pc/loopback.mod
+/boot/grub/i386-pc/lsacpi.mod
+/boot/grub/i386-pc/lsapm.mod
+/boot/grub/i386-pc/lsmmap.mod
+/boot/grub/i386-pc/ls.mod
+/boot/grub/i386-pc/lspci.mod
+/boot/grub/i386-pc/luks2.mod
+/boot/grub/i386-pc/luks.mod
+/boot/grub/i386-pc/lvm.mod
+/boot/grub/i386-pc/lzopio.mod
+/boot/grub/i386-pc/macbless.mod
+/boot/grub/i386-pc/macho.mod
+/boot/grub/i386-pc/mda_text.mod
+/boot/grub/i386-pc/mdraid09_be.mod
+/boot/grub/i386-pc/mdraid09.mod
+/boot/grub/i386-pc/mdraid1x.mod
+/boot/grub/i386-pc/memdisk.mod
+/boot/grub/i386-pc/memrw.mod
+/boot/grub/i386-pc/minicmd.mod
+/boot/grub/i386-pc/minix2_be.mod
+/boot/grub/i386-pc/minix2.mod
+/boot/grub/i386-pc/minix3_be.mod
+/boot/grub/i386-pc/minix3.mod
+/boot/grub/i386-pc/minix_be.mod
+/boot/grub/i386-pc/minix.mod
+/boot/grub/i386-pc/mmap.mod
+/boot/grub/i386-pc/moddep.lst
+/boot/grub/i386-pc/modinfo.sh
+/boot/grub/i386-pc/morse.mod
+/boot/grub/i386-pc/mpi.mod
+/boot/grub/i386-pc/msdospart.mod
+/boot/grub/i386-pc/mul_test.mod
+/boot/grub/i386-pc/multiboot2.mod
+/boot/grub/i386-pc/multiboot.mod
+/boot/grub/i386-pc/nativedisk.mod
+/boot/grub/i386-pc/net.mod
+/boot/grub/i386-pc/newc.mod
+/boot/grub/i386-pc/nilfs2.mod
+/boot/grub/i386-pc/normal.mod
+/boot/grub/i386-pc/ntfscomp.mod
+/boot/grub/i386-pc/ntfs.mod
+/boot/grub/i386-pc/ntldr.mod
+/boot/grub/i386-pc/odc.mod
+/boot/grub/i386-pc/offsetio.mod
+/boot/grub/i386-pc/ohci.mod
+/boot/grub/i386-pc/part_acorn.mod
+/boot/grub/i386-pc/part_amiga.mod
+/boot/grub/i386-pc/part_apple.mod
+/boot/grub/i386-pc/part_bsd.mod
+/boot/grub/i386-pc/part_dfly.mod
+/boot/grub/i386-pc/part_dvh.mod
+/boot/grub/i386-pc/part_gpt.mod
+/boot/grub/i386-pc/partmap.lst
+/boot/grub/i386-pc/part_msdos.mod
+/boot/grub/i386-pc/part_plan.mod
+/boot/grub/i386-pc/part_sun.mod
+/boot/grub/i386-pc/part_sunpc.mod
+/boot/grub/i386-pc/parttool.lst
+/boot/grub/i386-pc/parttool.mod
+/boot/grub/i386-pc/password.mod
+/boot/grub/i386-pc/password_pbkdf2.mod
+/boot/grub/i386-pc/pata.mod
+/boot/grub/i386-pc/pbkdf2.mod
+/boot/grub/i386-pc/pbkdf2_test.mod
+/boot/grub/i386-pc/pcidump.mod
+/boot/grub/i386-pc/pci.mod
+/boot/grub/i386-pc/pgp.mod
+/boot/grub/i386-pc/plan9.mod
+/boot/grub/i386-pc/play.mod
+/boot/grub/i386-pc/png.mod
+/boot/grub/i386-pc/priority_queue.mod
+/boot/grub/i386-pc/probe.mod
+/boot/grub/i386-pc/procfs.mod
+/boot/grub/i386-pc/progress.mod
+/boot/grub/i386-pc/pxechain.mod
+/boot/grub/i386-pc/pxe.mod
+/boot/grub/i386-pc/raid5rec.mod
+/boot/grub/i386-pc/raid6rec.mod
+/boot/grub/i386-pc/random.mod
+/boot/grub/i386-pc/rdmsr.mod
+/boot/grub/i386-pc/read.mod
+/boot/grub/i386-pc/reboot.mod
+/boot/grub/i386-pc/regexp.mod
+/boot/grub/i386-pc/reiserfs.mod
+/boot/grub/i386-pc/relocator.mod
+/boot/grub/i386-pc/romfs.mod
+/boot/grub/i386-pc/scsi.mod
+/boot/grub/i386-pc/search_fs_file.mod
+/boot/grub/i386-pc/search_fs_uuid.mod
+/boot/grub/i386-pc/search_label.mod
+/boot/grub/i386-pc/search.mod
+/boot/grub/i386-pc/sendkey.mod
+/boot/grub/i386-pc/serial.mod
+/boot/grub/i386-pc/setjmp.mod
+/boot/grub/i386-pc/setjmp_test.mod
+/boot/grub/i386-pc/setpci.mod
+/boot/grub/i386-pc/sfs.mod
+/boot/grub/i386-pc/shift_test.mod
+/boot/grub/i386-pc/signature_test.mod
+/boot/grub/i386-pc/sleep.mod
+/boot/grub/i386-pc/sleep_test.mod
+/boot/grub/i386-pc/smbios.mod
+/boot/grub/i386-pc/spkmodem.mod
+/boot/grub/i386-pc/squash4.mod
+/boot/grub/i386-pc/strtoull_test.mod
+/boot/grub/i386-pc/syslinuxcfg.mod
+/boot/grub/i386-pc/tar.mod
+/boot/grub/i386-pc/terminal.lst
+/boot/grub/i386-pc/terminal.mod
+/boot/grub/i386-pc/terminfo.mod
+/boot/grub/i386-pc/test_blockarg.mod
+/boot/grub/i386-pc/testload.mod
+/boot/grub/i386-pc/test.mod
+/boot/grub/i386-pc/testspeed.mod
+/boot/grub/i386-pc/tftp.mod
+/boot/grub/i386-pc/tga.mod
+/boot/grub/i386-pc/time.mod
+/boot/grub/i386-pc/trig.mod
+/boot/grub/i386-pc/tr.mod
+/boot/grub/i386-pc/truecrypt.mod
+/boot/grub/i386-pc/true.mod
+/boot/grub/i386-pc/udf.mod
+/boot/grub/i386-pc/ufs1_be.mod
+/boot/grub/i386-pc/ufs1.mod
+/boot/grub/i386-pc/ufs2.mod
+/boot/grub/i386-pc/uhci.mod
+/boot/grub/i386-pc/usb_keyboard.mod
+/boot/grub/i386-pc/usb.mod
+/boot/grub/i386-pc/usbms.mod
+/boot/grub/i386-pc/usbserial_common.mod
+/boot/grub/i386-pc/usbserial_ftdi.mod
+/boot/grub/i386-pc/usbserial_pl2303.mod
+/boot/grub/i386-pc/usbserial_usbdebug.mod
+/boot/grub/i386-pc/usbtest.mod
+/boot/grub/i386-pc/vbe.mod
+/boot/grub/i386-pc/verifiers.mod
+/boot/grub/i386-pc/vga.mod
+/boot/grub/i386-pc/vga_text.mod
+/boot/grub/i386-pc/video_bochs.mod
+/boot/grub/i386-pc/video_cirrus.mod
+/boot/grub/i386-pc/video_colors.mod
+/boot/grub/i386-pc/video_fb.mod
+/boot/grub/i386-pc/videoinfo.mod
+/boot/grub/i386-pc/video.lst
+/boot/grub/i386-pc/video.mod
+/boot/grub/i386-pc/videotest_checksum.mod
+/boot/grub/i386-pc/videotest.mod
+/boot/grub/i386-pc/wrmsr.mod
+/boot/grub/i386-pc/xfs.mod
+/boot/grub/i386-pc/xnu.mod
+/boot/grub/i386-pc/xnu_uuid.mod
+/boot/grub/i386-pc/xnu_uuid_test.mod
+/boot/grub/i386-pc/xzio.mod
+/boot/grub/i386-pc/zfscrypt.mod
+/boot/grub/i386-pc/zfsinfo.mod
+/boot/grub/i386-pc/zfs.mod
+/boot/grub/i386-pc/zstd.mod
+/boot/grub/locale/ast.mo
+/boot/grub/locale/ca.mo
+/boot/grub/locale/da.mo
+/boot/grub/locale/de_CH.mo
+/boot/grub/locale/de@hebrew.mo
+/boot/grub/locale/de.mo
+/boot/grub/locale/en@arabic.mo
+/boot/grub/locale/en@cyrillic.mo
+/boot/grub/locale/en@greek.mo
+/boot/grub/locale/en@hebrew.mo
+/boot/grub/locale/en@piglatin.mo
+/boot/grub/locale/en@quot.mo
+/boot/grub/locale/eo.mo
+/boot/grub/locale/es.mo
+/boot/grub/locale/fi.mo
+/boot/grub/locale/fr.mo
+/boot/grub/locale/gl.mo
+/boot/grub/locale/hr.mo
+/boot/grub/locale/hu.mo
+/boot/grub/locale/id.mo
+/boot/grub/locale/it.mo
+/boot/grub/locale/ja.mo
+/boot/grub/locale/ko.mo
+/boot/grub/locale/lg.mo
+/boot/grub/locale/lt.mo
+/boot/grub/locale/nb.mo
+/boot/grub/locale/nl.mo
+/boot/grub/locale/pa.mo
+/boot/grub/locale/pl.mo
+/boot/grub/locale/pt_BR.mo
+/boot/grub/locale/pt.mo
+/boot/grub/locale/ro.mo
+/boot/grub/locale/ru.mo
+/boot/grub/locale/sl.mo
+/boot/grub/locale/sr.mo
+/boot/grub/locale/sv.mo
+/boot/grub/locale/tr.mo
+/boot/grub/locale/uk.mo
+/boot/grub/locale/vi.mo
+/boot/grub/locale/zh_CN.mo
+/boot/grub/locale/zh_TW.mo
+/boot/grub/unicode.pf2
+/boot/initrd.img-6.1.0-10-amd64
+/boot/initrd.img-6.1.0-51-amd64
+/boot/System.map-6.1.0-10-amd64
+/boot/System.map-6.1.0-51-amd64
+/boot/vmlinuz-6.1.0-10-amd64
+/boot/vmlinuz-6.1.0-51-amd64
+
+
+======================================================================
+12. KERNEL FILES
+======================================================================
+-rw-r--r-- 1 root root 7.7M Jul 14  2023 /boot/vmlinuz-6.1.0-10-amd64
+-rw-r--r-- 1 root root 7.9M Jul 16 13:37 /boot/vmlinuz-6.1.0-51-amd64
+
+
+======================================================================
+13. INITRAMFS FILES
+======================================================================
+-rw-r--r-- 1 root root 55M Aug 19 15:03 /boot/initrd.img-6.1.0-10-amd64
+-rw-r--r-- 1 root root 55M Aug 19 15:02 /boot/initrd.img-6.1.0-51-amd64
+
+
+======================================================================
+14. GRUB
+======================================================================
+total 2.4M
+drwxr-xr-x 2 root root 4.0K Aug 19 14:53 fonts
+-rw------- 1 root root 8.1K Aug 19 14:53 grub.cfg
+-rw-r--r-- 1 root root 1.0K Aug 19 14:53 grubenv
+drwxr-xr-x 2 root root  12K Aug 19 14:53 i386-pc
+drwxr-xr-x 2 root root 4.0K Aug 19 14:53 locale
+-rw-r--r-- 1 root root 2.3M Aug 19 14:52 unicode.pf2
+
+
+======================================================================
+15. GRUB CONFIGURATION
+======================================================================
+-rw------- 1 root root 8.1K Aug 19 14:53 /boot/grub/grub.cfg
+
+
+======================================================================
+16. GRUB VERSION
+======================================================================
+
+/bin/sh: 1: grub-install: not found
+
+
+======================================================================
+17. KERNEL IMA/EVM CONFIGURATION
+======================================================================
+CONFIG_IMA=y
+# CONFIG_IMA_KEXEC is not set
+CONFIG_IMA_MEASURE_PCR_IDX=10
+CONFIG_IMA_LSM_RULES=y
+# CONFIG_IMA_NG_TEMPLATE is not set
+CONFIG_IMA_SIG_TEMPLATE=y
+CONFIG_IMA_DEFAULT_TEMPLATE="ima-sig"
+# CONFIG_IMA_DEFAULT_HASH_SHA1 is not set
+CONFIG_IMA_DEFAULT_HASH_SHA256=y
+CONFIG_IMA_DEFAULT_HASH="sha256"
+# CONFIG_IMA_WRITE_POLICY is not set
+# CONFIG_IMA_READ_POLICY is not set
+CONFIG_IMA_APPRAISE=y
+CONFIG_IMA_ARCH_POLICY=y
+# CONFIG_IMA_APPRAISE_BUILD_POLICY is not set
+CONFIG_IMA_APPRAISE_BOOTPARAM=y
+# CONFIG_IMA_APPRAISE_MODSIG is not set
+# CONFIG_IMA_KEYRINGS_PERMIT_SIGNED_BY_BUILTIN_OR_SECONDARY is not set
+CONFIG_IMA_MEASURE_ASYMMETRIC_KEYS=y
+CONFIG_IMA_QUEUE_EARLY_BOOT_KEYS=y
+CONFIG_IMA_SECURE_AND_OR_TRUSTED_BOOT=y
+# CONFIG_IMA_DISABLE_HTABLE is not set
+CONFIG_EVM=y
+
+
+======================================================================
+18. IMA RUNTIME
+======================================================================
+IMA AVAILABLE
+
+lr--r--r-- 1 root root 0 Aug 23 12:13 /sys/kernel/security/ima -> integrity/ima
+
+
+======================================================================
+19. IMA MEASUREMENTS
+======================================================================
+
+head: cannot open '/sys/kernel/security/ima/ascii_runtime_measurements' for reading: Permission denied
+
+
+======================================================================
+20. EVM
+======================================================================
+EVM AVAILABLE
+
+lr--r--r-- 1 root root 0 Aug 23 12:13 /sys/kernel/security/evm -> integrity/evm/evm
+
+
+======================================================================
+21. SYSTEMD
+======================================================================
+systemd 252 (252.39-1~deb12u1)
++PAM +AUDIT +SELINUX +APPARMOR +IMA +SMACK +SECCOMP +GCRYPT -GNUTLS +OPENSSL +ACL +BLKID +CURL +ELFUTILS +FIDO2 +IDN2 -IDN +IPTC +KMOD +LIBCRYPTSETUP +LIBFDISK +PCRE2 -PWQUALITY +P11KIT +QRENCODE +TPM2 +BZIP2 +LZ4 +XZ +ZLIB +ZSTD -BPF_FRAMEWORK -XKBCOMMON +UTMP +SYSVINIT default-hierarchy=unified
+
+
+======================================================================
+22. JOURNALD
+======================================================================
+active
+
+
+======================================================================
+23. APT
+======================================================================
+apt 2.6.1 (amd64)
+
+
+======================================================================
+24. DPKG
+======================================================================
+Debian 'dpkg' package management program version 1.21.22 (amd64).
+This is free software; see the GNU General Public License version 2 or
+
+
+======================================================================
+25. DPKG HISTORY
+======================================================================
+2026-08-23 16:35:33 status unpacked libinotifytools0:amd64 3.22.6.0-4
+2026-08-23 16:35:34 install inotify-tools:amd64 <none> 3.22.6.0-4
+2026-08-23 16:35:34 status half-installed inotify-tools:amd64 3.22.6.0-4
+2026-08-23 16:35:34 status triggers-pending man-db:amd64 2.11.2-2
+2026-08-23 16:35:34 status unpacked inotify-tools:amd64 3.22.6.0-4
+2026-08-23 16:35:34 startup packages configure
+2026-08-23 16:35:34 configure libinotifytools0:amd64 3.22.6.0-4 <none>
+2026-08-23 16:35:34 status unpacked libinotifytools0:amd64 3.22.6.0-4
+2026-08-23 16:35:34 status half-configured libinotifytools0:amd64 3.22.6.0-4
+2026-08-23 16:35:34 status installed libinotifytools0:amd64 3.22.6.0-4
+2026-08-23 16:35:34 configure inotify-tools:amd64 3.22.6.0-4 <none>
+2026-08-23 16:35:34 status unpacked inotify-tools:amd64 3.22.6.0-4
+2026-08-23 16:35:34 status half-configured inotify-tools:amd64 3.22.6.0-4
+2026-08-23 16:35:34 status installed inotify-tools:amd64 3.22.6.0-4
+2026-08-23 16:35:34 trigproc man-db:amd64 2.11.2-2 <none>
+2026-08-23 16:35:34 status half-configured man-db:amd64 2.11.2-2
+2026-08-23 16:35:35 status installed man-db:amd64 2.11.2-2
+2026-08-23 16:35:35 trigproc libc-bin:amd64 2.36-9+deb12u13 <none>
+2026-08-23 16:35:35 status half-configured libc-bin:amd64 2.36-9+deb12u13
+2026-08-23 16:35:35 status installed libc-bin:amd64 2.36-9+deb12u13
+
+
+======================================================================
+26. APT HISTORY
+======================================================================
+Commandline: apt-get -o APT::Status-Fd=4 -o APT::Keep-Fds::=5 -o APT::Keep-Fds::=6 -q -y --no-remove install grub-common
+Install: libfuse2:amd64 (2.9.9-6+b1, automatic), libefivar1:amd64 (37-6, automatic), os-prober:amd64 (1.81, automatic), libefiboot1:amd64 (37-6, automatic), grub-common:amd64 (2.06-13)
+End-Date: 2026-08-19  14:52:48
+
+Start-Date: 2026-08-19  14:52:53
+Commandline: apt-get -o APT::Status-Fd=4 -o APT::Keep-Fds::=5 -o APT::Keep-Fds::=6 -q -y --no-remove install grub-pc
+Install: grub-pc-bin:amd64 (2.06-13, automatic), grub2-common:amd64 (2.06-13, automatic), grub-pc:amd64 (2.06-13)
+End-Date: 2026-08-19  14:52:56
+
+Start-Date: 2026-08-23  12:38:16
+Commandline: apt install python3-sklearn
+Requested-By: janhvi (1000)
+Install: libopenblas0:amd64 (0.3.21+ds-4, automatic), python3-fs:amd64 (2.4.16-2, automatic), python3-py:amd64 (1.11.0-1, automatic), python3-tk:amd64 (3.11.2-3, automatic), libboost1.74-dev:amd64 (1.74.0+ds1-21, automatic), python3-dateutil:amd64 (2.8.2-2, automatic), blt:amd64 (2.5.3+dfsg-4.1, automatic), python3-sklearn-lib:amd64 (1.2.1+dfsg-1, automatic), fonts-lyx:amd64 (2.3.7-1, automatic), libpython3-dev:amd64 (3.11.2-1+b1, automatic), libpython3-all-dev:amd64 (3.11.2-1+b1, automatic), python3-matplotlib:amd64 (3.6.3-1+b1, automatic), python3-lib2to3:amd64 (3.11.2-3, automatic), libopenblas-pthread-dev:amd64 (0.3.21+ds-4, automatic), python3-pluggy:amd64 (1.0.0+repack-1, automatic), libjs-jquery-ui:amd64 (1.13.2+dfsg-1, automatic), python3-contourpy:amd64 (1.0.7-1+b1, automatic), python3-sklearn:amd64 (1.2.1+dfsg-1), unicode-data:amd64 (15.0.0-1, automatic), python3-pyparsing:amd64 (3.0.9-1, automatic), python3-decorator:amd64 (5.1.1-3, automatic), tk8.6-blt2.5:amd64 (2.5.3+dfsg-4.1, automatic), python3-more-itertools:amd64 (8.10.0-2, automatic), python3-scipy:amd64 (1.10.1-2, automatic), python3-gast:amd64 (0.5.2-2, automatic), python3-attr:amd64 (22.2.0-1, automatic), python3-sympy:amd64 (1.11.1-1, automatic), python3-pytest:amd64 (7.2.1-2, automatic), python3-fonttools:amd64 (4.38.0-1+b1, automatic), python3-packaging:amd64 (23.0-1, automatic), libboost-dev:amd64 (1.74.0.3, automatic), python3-joblib:amd64 (1.2.0-4+deb12u1, automatic), python3-all:amd64 (3.11.2-1+b1, automatic), libqhull-r8.0:amd64 (2020.2-5, automatic), python3-all-dev:amd64 (3.11.2-1+b1, automatic), python3-pil.imagetk:amd64 (9.4.0-1.1+deb12u1, automatic), python3-dev:amd64 (3.11.2-1+b1, automatic), isympy3:amd64 (1.11.1-1, automatic), python-matplotlib-data:amd64 (3.6.3-1, automatic), python3-lz4:amd64 (4.0.2+dfsg-1+b2, automatic), libpython3.11-dev:amd64 (3.11.2-6+deb12u6, automatic), python3-kiwisolver:amd64 (1.4.4-1+b1, automatic), python3-iniconfig:amd64 (1.1.1-2, automatic), python3-mpmath:amd64 (1.2.1-2, automatic), python3-brotli:amd64 (1.0.9-2+b6, automatic), python3.11-dev:amd64 (3.11.2-6+deb12u6, automatic), python3-cycler:amd64 (0.11.0-1, automatic), python3-distutils:amd64 (3.11.2-3, automatic), python3-nose:amd64 (1.3.7-9, automatic), liblbfgsb0:amd64 (3.0+dfsg.4-1, automatic), libjs-jquery:amd64 (3.6.1+dfsg+~3.5.14-1, automatic), libexpat1-dev:amd64 (2.5.0-1+deb12u2, automatic), python3-pygments:amd64 (2.14.0+dfsg-1, automatic), python3-threadpoolctl:amd64 (3.1.0-1, automatic), python3-ufolib2:amd64 (0.14.0+dfsg1-1, automatic), libjs-sphinxdoc:amd64 (5.3.0-4, automatic), javascript-common:amd64 (11+nmu1, automatic), python3-beniget:amd64 (0.4.1-3, automatic), python3-pythran:amd64 (0.11.0+ds-7, automatic), libjs-underscore:amd64 (1.13.4~dfsg+~1.11.4-3, automatic), libxsimd-dev:amd64 (8.1.0-7, automatic), python3-simplejson:amd64 (3.18.3-1, automatic), libopenblas-dev:amd64 (0.3.21+ds-4, automatic), libopenblas0-pthread:amd64 (0.3.21+ds-4, automatic), isympy-common:amd64 (1.11.1-1, automatic)
+End-Date: 2026-08-23  12:39:16
+
+Start-Date: 2026-08-23  16:35:30
+Commandline: apt install inotify-tools
+Requested-By: janhvi (1000)
+Install: inotify-tools:amd64 (3.22.6.0-4), libinotifytools0:amd64 (3.22.6.0-4, automatic)
+End-Date: 2026-08-23  16:35:35
+
+
+======================================================================
+27. RECENT BOOT JOURNAL
+======================================================================
+Aug 23 16:21:52 boss dbus-daemon[1762]: [session uid=1000 pid=1762] Activating service name='org.cinnamon.CalendarServer' requested by ':1.57' (uid=1000 pid=2176 comm="cinnamon --replace")
+Aug 23 16:21:53 boss dbus-daemon[1762]: [session uid=1000 pid=1762] Successfully activated service 'org.cinnamon.CalendarServer'
+Aug 23 16:22:14 boss org.cinnamon.CalendarServer[4500]: SET TIME: from 2026-07-26T00:00:00+05:30 to 2026-09-05T23:59:59+05:30
+Aug 23 16:22:14 boss org.cinnamon.CalendarServer[4500]: Discovered calendar:  Birthdays & Anniversaries
+Aug 23 16:22:14 boss org.cinnamon.CalendarServer[4500]: Discovered calendar:  Personal
+Aug 23 16:22:14 boss org.cinnamon.CalendarServer[4500]: SET TIME: from 2026-07-26T00:00:00+05:30 to 2026-09-05T23:59:59+05:30
+Aug 23 16:30:04 boss sudo[4613]:   janhvi : TTY=pts/0 ; PWD=/media/sf_BOSS-BootGuard/src ; USER=root ; COMMAND=/usr/bin/journalctl -n 10 --no-pager
+Aug 23 16:30:04 boss sudo[4613]: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1000)
+Aug 23 16:30:04 boss sudo[4613]: pam_unix(sudo:session): session closed for user root
+Aug 23 16:35:24 boss sudo[4632]:   janhvi : TTY=pts/0 ; PWD=/media/sf_BOSS-BootGuard/src ; USER=root ; COMMAND=/usr/bin/apt install inotify-tools
+Aug 23 16:35:24 boss sudo[4632]: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1000)
+Aug 23 16:35:36 boss sudo[4632]: pam_unix(sudo:session): session closed for user root
+Aug 23 16:56:56 boss dbus-daemon[1762]: [session uid=1000 pid=1762] Activating service name='org.cinnamon.ScreenSaver' requested by ':1.105' (uid=1000 pid=4703 comm="/usr/bin/python3 /usr/bin/cinnamon-screensaver-com")
+Aug 23 17:34:15 boss dbus-daemon[1762]: [session uid=1000 pid=1762] Failed to activate service 'org.cinnamon.ScreenSaver': timed out (service_start_timeout=120000ms)
+Aug 23 17:49:17 boss dbus-daemon[1762]: [session uid=1000 pid=1762] Activating service name='org.cinnamon.ScreenSaver' requested by ':1.107' (uid=1000 pid=4733 comm="/usr/bin/python3 /usr/bin/cinnamon-screensaver-com")
+Aug 23 17:49:19 boss org.cinnamon.ScreenSaver[4739]: Fractional scaling active: False
+Aug 23 17:49:20 boss org.cinnamon.ScreenSaver[4739]: Trying to connect to logind...
+Aug 23 17:49:20 boss dbus-daemon[1762]: [session uid=1000 pid=1762] Successfully activated service 'org.cinnamon.ScreenSaver'
+Aug 23 17:49:20 boss org.cinnamon.ScreenSaver[4739]: Starting screensaver...
+Aug 23 17:49:20 boss org.cinnamon.ScreenSaver[4739]: Cinnamon Screensaver support not found in current theme - adding some...
+Aug 23 17:49:20 boss x-session-manager[1777]: WARNING: t+20143.41325s: Detected that screensaver has appeared on the bus
+Aug 23 17:49:23 boss org.cinnamon.ScreenSaver[4739]: Successfully using logind
+Aug 23 18:40:09 boss cinnamon-screensaver-pam-helper[4807]: gkr-pam: unlocked login keyring
+Aug 23 18:40:40 boss x-session-manager[1777]: WARNING: t+23222.81719s: Detected that screensaver has left the bus
+Aug 23 18:40:41 boss org.cinnamon.ScreenSaver[4739]: Error in sys.excepthook:
+Aug 23 18:40:41 boss org.cinnamon.ScreenSaver[4739]: Original exception was:
+Aug 23 18:40:41 boss org.cinnamon.ScreenSaver[4739]: Error in sys.excepthook:
+Aug 23 18:40:41 boss org.cinnamon.ScreenSaver[4739]: Original exception was:
+Aug 23 18:40:41 boss org.cinnamon.ScreenSaver[4739]: Error in sys.excepthook:
+Aug 23 18:40:41 boss org.cinnamon.ScreenSaver[4739]: Original exception was:
+Aug 23 18:45:01 boss dbus-daemon[1762]: [session uid=1000 pid=1762] Activating service name='org.cinnamon.CalendarServer' requested by ':1.57' (uid=1000 pid=2176 comm="cinnamon --replace")
+Aug 23 18:45:02 boss dbus-daemon[1762]: [session uid=1000 pid=1762] Successfully activated service 'org.cinnamon.CalendarServer'
+Aug 23 18:45:22 boss org.cinnamon.CalendarServer[4880]: SET TIME: from 2026-07-26T00:00:00+05:30 to 2026-09-05T23:59:59+05:30
+Aug 23 18:45:22 boss org.cinnamon.CalendarServer[4880]: Discovered calendar:  Birthdays & Anniversaries
+Aug 23 18:45:22 boss org.cinnamon.CalendarServer[4880]: Discovered calendar:  Personal
+Aug 23 18:45:22 boss org.cinnamon.CalendarServer[4880]: SET TIME: from 2026-07-26T00:00:00+05:30 to 2026-09-05T23:59:59+05:30
+Aug 23 18:48:20 boss dbus-daemon[1762]: [session uid=1000 pid=1762] Activating service name='org.cinnamon.CalendarServer' requested by ':1.57' (uid=1000 pid=2176 comm="cinnamon --replace")
+Aug 23 18:48:21 boss dbus-daemon[1762]: [session uid=1000 pid=1762] Successfully activated service 'org.cinnamon.CalendarServer'
+Aug 23 18:48:41 boss org.cinnamon.CalendarServer[5059]: SET TIME: from 2026-07-26T00:00:00+05:30 to 2026-09-05T23:59:59+05:30
+Aug 23 18:48:41 boss org.cinnamon.CalendarServer[5059]: Discovered calendar:  Birthdays & Anniversaries
+Aug 23 18:48:41 boss org.cinnamon.CalendarServer[5059]: Discovered calendar:  Personal
+Aug 23 18:48:41 boss org.cinnamon.CalendarServer[5059]: SET TIME: from 2026-07-26T00:00:00+05:30 to 2026-09-05T23:59:59+05:30
+Aug 23 18:48:56 boss dbus-daemon[1762]: [session uid=1000 pid=1762] Activating service name='org.cinnamon.CalendarServer' requested by ':1.57' (uid=1000 pid=2176 comm="cinnamon --replace")
+Aug 23 18:48:56 boss dbus-daemon[1762]: [session uid=1000 pid=1762] Successfully activated service 'org.cinnamon.CalendarServer'
+Aug 23 18:49:16 boss org.cinnamon.CalendarServer[5196]: SET TIME: from 2026-07-26T00:00:00+05:30 to 2026-09-05T23:59:59+05:30
+Aug 23 18:49:16 boss org.cinnamon.CalendarServer[5196]: Discovered calendar:  Birthdays & Anniversaries
+Aug 23 18:49:16 boss org.cinnamon.CalendarServer[5196]: Discovered calendar:  Personal
+Aug 23 18:49:16 boss org.cinnamon.CalendarServer[5196]: SET TIME: from 2026-07-26T00:00:00+05:30 to 2026-09-05T23:59:59+05:30
+Aug 23 18:50:59 boss systemd[1740]: Started vte-spawn-a69a796b-f0f0-4865-a930-383ace295459.scope - VTE child process 5300 launched by gnome-terminal-server process 2541.
+Aug 23 18:51:01 boss systemd[1740]: vte-spawn-0fb308f3-9124-493a-afa1-56921114e4ef.scope: Consumed 1min 23.204s CPU time.
+Hint: You are currently not seeing messages from other users and the system.
+      Users in groups 'adm', 'systemd-journal' can see all messages.
+      Pass -q to turn off this notice.
+
+
+======================================================================
+28. LINUX SECURITY MODULES
+======================================================================
+lockdown,capability,landlock,yama,apparmor,tomoyo,bpf
+
+
+======================================================================
+29. APPARMOR
+======================================================================
+NO OUTPUT
+
+
+======================================================================
+30. SELINUX
+======================================================================
+NO OUTPUT
+
+
+======================================================================
+31. INOTIFY
+======================================================================
+NO OUTPUT
+
+
+======================================================================
+32. AUDITD
+======================================================================
+NO OUTPUT
+
+
+======================================================================
+33. KERNEL BOOT PARAMETERS
+======================================================================
+BOOT_IMAGE=/boot/vmlinuz-6.1.0-51-amd64 root=UUID=6a92bd61-ed6d-4b16-a5dc-6b7144f509bf ro quiet splash gfxpayload=1024x768x16
+
+
+======================================================================
+34. STORAGE
+======================================================================
+NAME    SIZE TYPE FSTYPE  MOUNTPOINTS
+sda      25G disk         
+├─sda1   24G part ext4    /
+├─sda2    1K part         
+└─sda5  975M part swap    [SWAP]
+sr0      51M rom  iso9660
+
+
+======================================================================
+35. CURRENT USER
+======================================================================
+uid=1000(janhvi) gid=1000(janhvi) groups=1000(janhvi),24(cdrom),25(floppy),27(sudo),29(audio),30(dip),44(video),46(plugdev),100(users),106(netdev),111(bluetooth),116(scanner),121(lpadmin),125(debian-tor),996(vboxsf)
+
+
+======================================================================
+36. BOOTGUARD PROJECT
+======================================================================
+./ai_detector.py
+./ai_training.py
+./baseline.py
+./bootguard.py
+./boss_capability_audit.py
+./dataset_builder.py
+./feature_engine.py
+./integrity_monitor.py
+./integrity_scanner.py
+./ml_classifier.py
+./model_trainer.py
+./reports/boss_capability_audit.txt
+./risk_engine.py
+./security_logger.py
+./simulation_analyzer.py
+./tests/simulation/simulate_attack.py
+./training_data_generator.py
