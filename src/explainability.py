@@ -1,25 +1,28 @@
 #!/usr/bin/env python3
 """
 BootGuard Explainability Module
-=================================
-Generates structured, human-readable explanations for every
-SUSPICIOUS or ANOMALOUS security finding.
+================================
 
-Every finding must answer:
-  WHAT    — What happened (event type, integrity status)
-  WHERE   — Which /boot path was affected
-  WHEN    — Timestamp and temporal context
-  CHANGED — What changed (hash details if available)
-  UNUSUAL — How unusual was it (evidence strength, rule breakdown)
-  WHY     — Which rules fired and why
-  EVIDENCE — Specific data supporting the classification
-  RECOMMEND — Safe investigation steps (no automatic remediation)
+Converts anomaly-detector results into structured, human-readable
+security findings.
 
-Important:
-  - Never recommends automatic remediation.
-  - Never claims "malware detected" without actual evidence.
-  - Uses "anomalous boot-integrity behavior" or "suspicious activity".
-  - Recommendations are for human administrator action only.
+Phase 2 responsibilities:
+    1. Explain WHY an event was classified.
+    2. Explain WHAT happened.
+    3. Explain WHERE it happened.
+    4. Explain WHEN it happened.
+    5. Explain WHAT changed.
+    6. Show evidence supporting the decision.
+    7. Explain behavioral-profile deviations.
+    8. Explain detected event sequences.
+    9. Provide safe investigation recommendations.
+
+Important security principles:
+    - No automatic remediation.
+    - No claim of "malware detected" without direct evidence.
+    - Scores represent evidence strength, NOT probability.
+    - Every anomaly must have traceable rule evidence.
+    - Recommendations are investigative only.
 """
 
 from __future__ import annotations
@@ -29,26 +32,42 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Optional
 
-from anomaly_detector import AnomalyResult, RuleContribution
+from anomaly_detector import (
+    AnomalyResult,
+    RuleContribution,
+)
 from event_loader import SecurityEvent
-from feature_engine import classify_component, is_protected
+from feature_engine import (
+    classify_component,
+    is_protected,
+)
 
 logger = logging.getLogger("bootguard.explainability")
 
 
 # ---------------------------------------------------------------------------
-# Structured explanation
+# Structured finding
 # ---------------------------------------------------------------------------
 
 @dataclass
 class Finding:
     """
-    A fully-explained security finding for a suspicious or anomalous event.
+    Fully explained BootGuard security finding.
+
+    This structure is intentionally JSON-serialisable through dataclasses.asdict().
     """
+
+    # Identity
     event_id: str
-    classification: str      # SUSPICIOUS | ANOMALOUS
-    evidence_strength: int   # 0–100 (NOT a probability)
+    classification: str
+    evidence_strength: int
     timestamp_iso: str
+
+    # Event context
+    event_type: str
+    integrity_status: str
+    risk: str
+    risk_score: int
 
     # WHAT
     what: str
@@ -56,10 +75,11 @@ class Finding:
     # WHERE
     where: str
     component: str
+    protected: bool
 
     # WHEN
     when: str
-    temporal_context: str    # e.g. "Hour 03:xx UTC (unusual — not in profile)"
+    temporal_context: str
 
     # WHAT CHANGED
     change_detail: str
@@ -67,21 +87,54 @@ class Finding:
     # HOW UNUSUAL
     unusual_detail: str
 
-    # WHY classified
+    # WHY
     why_reasons: list[str] = field(default_factory=list)
 
     # EVIDENCE
     evidence: list[str] = field(default_factory=list)
 
-    # RECOMMENDATIONS
+    # Recommendations
     recommendations: list[str] = field(default_factory=list)
 
-    # Supporting rule details
+    # Individual rule details
     rule_contributions: list[dict] = field(default_factory=list)
+
+    # Sequence information
+    sequence_findings: list[dict] = field(default_factory=list)
 
 
 # ---------------------------------------------------------------------------
-# Recommendation catalogue
+# Status descriptions
+# ---------------------------------------------------------------------------
+
+STATUS_DESCRIPTIONS = {
+    "MODIFIED": (
+        "A previously tracked boot artifact has a SHA-256 hash that "
+        "differs from the trusted baseline."
+    ),
+    "MISSING": (
+        "A boot artifact present in the trusted baseline is no longer "
+        "present on the filesystem."
+    ),
+    "UNCHANGED": (
+        "The boot artifact matches its trusted baseline."
+    ),
+    "UNTRACKED": (
+        "An observed file is not present in the trusted BootGuard baseline."
+    ),
+    "HASH_ERROR": (
+        "BootGuard could not calculate or verify the file hash."
+    ),
+    "OVERFLOW": (
+        "The inotify event queue overflowed. Some filesystem events "
+        "may have been lost and the monitoring window contains an "
+        "integrity-verification gap."
+    ),
+}
+
+
+# ---------------------------------------------------------------------------
+# Safe investigation recommendations
 # ---------------------------------------------------------------------------
 
 def _recommendations_for(
@@ -91,185 +144,436 @@ def _recommendations_for(
     protected: bool,
 ) -> list[str]:
     """
-    Generate safe investigation recommendations based on finding context.
+    Generate passive investigation recommendations.
 
-    All recommendations are passive investigative steps.
-    None modify /boot, kernel, or GRUB.
+    Nothing returned by this function modifies, deletes, restores,
+    executes, or quarantines a file.
     """
-    recs = []
+
+    recommendations: list[str] = []
+
+    # ------------------------------------------------------------------
+    # MODIFIED
+    # ------------------------------------------------------------------
 
     if status == "MODIFIED":
-        recs.append(
-            f"Compare current hash of '{path}' against your trusted baseline: "
-            f"sha256sum {path}"
+        recommendations.append(
+            f"Compare the current SHA-256 hash of '{path}' with the "
+            "trusted BootGuard baseline."
         )
-        recs.append(
-            "Review recent system package installations or updates that might "
-            "legitimately modify this file (dpkg -l, apt history)."
+
+        recommendations.append(
+            f"Run: sha256sum '{path}'"
         )
+
+        recommendations.append(
+            "Review recent package installations and upgrades to determine "
+            "whether the modification was legitimate."
+        )
+
+        recommendations.append(
+            "Review recent privileged activity in system logs."
+        )
+
         if component in ("KERNEL", "INITRD"):
-            recs.append(
-                "Verify the kernel package was recently updated by the system "
-                f"package manager: dpkg -l | grep linux-image"
+            recommendations.append(
+                "Check installed Linux kernel packages with: "
+                "dpkg -l | grep linux-image"
             )
-            recs.append(
-                "If modification was unexpected, consider booting from a known-good "
-                "kernel and investigating the modified image."
+
+            recommendations.append(
+                "Review package-manager history for a legitimate kernel "
+                "or initramfs update."
             )
-        if component == "GRUB_CFG":
-            recs.append(
-                "Review /boot/grub/grub.cfg for unexpected entries. "
-                "Legitimate changes come from update-grub."
+
+        elif component == "GRUB_CFG":
+            recommendations.append(
+                "Review /boot/grub/grub.cfg for unexpected boot entries "
+                "or configuration changes."
             )
-        recs.append(
-            "Check system logs for recent privileged activity: "
-            "journalctl -p warning --since '1 hour ago'"
-        )
+
+            recommendations.append(
+                "Determine whether update-grub or a package update "
+                "legitimately regenerated grub.cfg."
+            )
+
+    # ------------------------------------------------------------------
+    # MISSING
+    # ------------------------------------------------------------------
 
     elif status == "MISSING":
-        recs.append(
-            f"Verify whether '{path}' was intentionally removed (e.g., kernel removal "
-            f"via dpkg --remove). Check: dpkg -l | grep linux"
+        recommendations.append(
+            f"Verify whether '{path}' was intentionally removed."
         )
-        recs.append(
-            "If removal was unintentional, do NOT reboot until the file is restored "
-            "from a known-good source."
+
+        recommendations.append(
+            "Review installed and recently removed packages using dpkg."
         )
+
         if component in ("KERNEL", "INITRD"):
-            recs.append(
-                "A missing kernel or initrd is a critical boot risk. "
-                "Verify you have at least one working kernel before rebooting."
+            recommendations.append(
+                "Verify that at least one known-good kernel and matching "
+                "initramfs remain available before rebooting."
             )
 
+        if protected:
+            recommendations.append(
+                "Treat disappearance of a protected boot artifact as a "
+                "boot-integrity concern until its cause is established."
+            )
+
+    # ------------------------------------------------------------------
+    # UNTRACKED
+    # ------------------------------------------------------------------
+
     elif status == "UNTRACKED":
-        recs.append(
-            f"Identify who or what created '{path}': "
-            f"stat {path} ; ls -la {path}"
+        recommendations.append(
+            f"Inspect the metadata of '{path}' using stat and ls."
         )
-        recs.append(
-            "Check whether this file is a legitimate system file introduced by "
-            "a recent package update."
+
+        recommendations.append(
+            f"Run: stat '{path}'"
         )
-        recs.append(
-            "If the file is unexpected, examine its contents and do not execute it."
+
+        recommendations.append(
+            "Determine whether the file was created by a legitimate "
+            "package installation or system operation."
         )
+
+        recommendations.append(
+            "If the file is unexpected, inspect it without executing it."
+        )
+
+    # ------------------------------------------------------------------
+    # HASH ERROR
+    # ------------------------------------------------------------------
 
     elif status == "HASH_ERROR":
-        recs.append(
-            f"Investigate why '{path}' cannot be read: "
-            f"ls -la {path} ; stat {path}"
-        )
-        recs.append(
-            "Check for permission changes that might indicate tampering: "
-            "getfattr -n security.selinux " + path
+        recommendations.append(
+            f"Investigate why '{path}' could not be read or hashed."
         )
 
-    # General recommendations always included for high-severity
+        recommendations.append(
+            f"Run: ls -la '{path}'"
+        )
+
+        recommendations.append(
+            f"Run: stat '{path}'"
+        )
+
+        recommendations.append(
+            "Review filesystem permissions and recent privileged activity."
+        )
+
+    # ------------------------------------------------------------------
+    # OVERFLOW
+    # ------------------------------------------------------------------
+
+    elif status == "OVERFLOW":
+        recommendations.append(
+            "Treat the affected monitoring interval as incomplete because "
+            "some inotify events may have been lost."
+        )
+
+        recommendations.append(
+            "Run a full BootGuard integrity scan after the overflow."
+        )
+
+        recommendations.append(
+            "Review system activity around the overflow timestamp."
+        )
+
+    # ------------------------------------------------------------------
+    # Protected-file recommendation
+    # ------------------------------------------------------------------
+
     if protected:
-        recs.append(
-            "Consider regenerating the BootGuard baseline if legitimate changes "
-            "were made: sudo python3 boot_baseline_new.py"
+        recommendations.append(
+            "Compare the observed state against the trusted BootGuard "
+            "baseline before deciding whether the change is legitimate."
         )
 
-    recs.append(
-        "Do NOT automatically restore, delete, or quarantine files. "
-        "Investigate first, then consult your security policy."
+    # ------------------------------------------------------------------
+    # Universal safety rule
+    # ------------------------------------------------------------------
+
+    recommendations.append(
+        "Do not automatically restore, delete, execute, or quarantine "
+        "the affected file. Investigate first and follow the system "
+        "administrator's security policy."
     )
 
-    return recs
+    return recommendations
 
 
 # ---------------------------------------------------------------------------
-# Explanation generation
+# Temporal explanation
+# ---------------------------------------------------------------------------
+
+def _build_temporal_context(
+    timestamp_iso: str,
+    profile: Optional[dict],
+) -> tuple[str, str]:
+    """
+    Return:
+        (formatted timestamp, temporal explanation)
+    """
+
+    try:
+        timestamp = datetime.fromisoformat(timestamp_iso)
+    except (ValueError, TypeError):
+        return timestamp_iso, "Timestamp could not be parsed."
+
+    # Convert only for presentation.
+    when_str = timestamp.strftime("%Y-%m-%d %H:%M:%S UTC")
+    hour = timestamp.hour
+
+    if not profile:
+        return (
+            when_str,
+            "No behavioral profile is available for temporal comparison.",
+        )
+
+    profile_hours = profile.get("hour_distribution", {})
+
+    if not profile_hours:
+        return (
+            when_str,
+            "Behavioral profile contains no historical hour distribution.",
+        )
+
+    hour_key = str(hour)
+
+    if hour_key not in profile_hours:
+        return (
+            when_str,
+            (
+                f"Activity occurred at {hour:02d}:xx UTC. "
+                "This hour was not observed during the selected normal "
+                "behavioral profile period."
+            ),
+        )
+
+    count = profile_hours.get(hour_key, 0)
+
+    return (
+        when_str,
+        (
+            f"Activity occurred at {hour:02d}:xx UTC. "
+            f"This hour appeared {count} time(s) in the behavioral profile."
+        ),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Profile comparison
+# ---------------------------------------------------------------------------
+
+def _profile_evidence(
+    event: SecurityEvent,
+    profile: Optional[dict],
+) -> list[str]:
+    """
+    Generate explicit evidence showing how the event compares with
+    the behavioral profile.
+    """
+
+    evidence: list[str] = []
+
+    if not profile:
+        evidence.append(
+            "No behavioral profile was available; profile-dependent "
+            "rules were not used."
+        )
+        return evidence
+
+    path = event.path
+    component = classify_component(path)
+
+    # Path frequency
+    path_counts = profile.get("path_event_counts", {})
+    path_count = path_counts.get(path, 0)
+
+    evidence.append(
+        f"Profile path frequency: '{path}' appeared {path_count} time(s)."
+    )
+
+    # Component frequency
+    component_counts = profile.get("component_distribution", {})
+    component_count = component_counts.get(component, 0)
+
+    evidence.append(
+        f"Profile component frequency: '{component}' appeared "
+        f"{component_count} time(s)."
+    )
+
+    # Modification baseline
+    modification_rate = profile.get("modification_rate")
+
+    if modification_rate is not None:
+        evidence.append(
+            f"Profile modification rate: {float(modification_rate):.2%}."
+        )
+
+    # Protected-file baseline
+    protected_rate = profile.get("protected_file_rate")
+
+    if protected_rate is not None:
+        evidence.append(
+            f"Profile protected-file activity rate: "
+            f"{float(protected_rate):.2%}."
+        )
+
+    # Rare path
+    rare_paths = profile.get("rare_paths", [])
+
+    if path in rare_paths:
+        evidence.append(
+            "This path is explicitly classified as rare in the "
+            "behavioral profile."
+        )
+
+    # Rare component
+    rare_components = profile.get("rare_components", [])
+
+    if component in rare_components:
+        evidence.append(
+            f"Component '{component}' is explicitly classified as rare "
+            "in the behavioral profile."
+        )
+
+    return evidence
+
+
+# ---------------------------------------------------------------------------
+# Change explanation
+# ---------------------------------------------------------------------------
+
+def _build_change_detail(
+    event: Optional[SecurityEvent],
+) -> str:
+    """Generate precise integrity-change information."""
+
+    if event is None:
+        return "The original SecurityEvent was not available."
+
+    status = event.integrity_status
+
+    if status == "MODIFIED":
+        expected = event.expected_sha256 or "unknown"
+        actual = event.actual_sha256 or "unknown"
+
+        return (
+            "SHA-256 mismatch detected.\n"
+            f"  Expected (trusted baseline): {expected}\n"
+            f"  Actual   (observed)        : {actual}"
+        )
+
+    if status == "MISSING":
+        expected = event.expected_sha256 or "unknown"
+
+        return (
+            "The file is no longer present on the filesystem.\n"
+            f"  Expected baseline hash: {expected}"
+        )
+
+    if status == "UNTRACKED":
+        return (
+            "The observed path is not present in the trusted BootGuard "
+            "baseline."
+        )
+
+    if status == "HASH_ERROR":
+        return (
+            "The file could not be read or hashed. Its integrity could "
+            "not be established."
+        )
+
+    if status == "UNCHANGED":
+        return (
+            "The observed file matched the trusted baseline."
+        )
+
+    if status == "OVERFLOW":
+        return (
+            "The inotify event queue overflowed. Some filesystem events "
+            "may not have been captured."
+        )
+
+    return f"No detailed change information is available for status '{status}'."
+
+
+# ---------------------------------------------------------------------------
+# Explain one anomaly
 # ---------------------------------------------------------------------------
 
 def explain_finding(
     anomaly: AnomalyResult,
     event: Optional[SecurityEvent],
     profile: Optional[dict] = None,
+    sequence_findings: Optional[list[dict]] = None,
 ) -> Finding:
     """
-    Generate a fully structured explanation for an anomalous/suspicious finding.
-
-    Args:
-        anomaly: The anomaly result from the detector.
-        event:   The corresponding SecurityEvent (for hash details, timestamps).
-        profile: Behavioral profile for temporal context (optional).
-
-    Returns:
-        Finding dataclass with all explanation fields populated.
+    Generate a complete explanation for one anomaly result.
     """
+
     path = anomaly.path
+
+    # ------------------------------------------------------------------
+    # Basic context
+    # ------------------------------------------------------------------
+
     component = classify_component(path)
     protected = is_protected(path)
 
-    # --- WHAT ---
-    status = event.integrity_status if event else ""
-    status_descriptions = {
-        "MODIFIED":   "A protected boot file was modified (SHA-256 hash changed).",
-        "MISSING":    "A protected boot file disappeared from the filesystem.",
-        "UNTRACKED":  "An unrecognized file appeared in the /boot area.",
-        "HASH_ERROR": "A protected boot file could not be read or hashed.",
-        "OVERFLOW":   "inotify queue overflow — filesystem events were lost.",
-    }
-    what = status_descriptions.get(status, f"Boot-integrity event with status '{status}'.")
+    status = event.integrity_status if event else "UNKNOWN"
+    event_type = event.event_type if event else "UNKNOWN"
+    risk = event.risk if event else "UNKNOWN"
+    risk_score = event.risk_score if event else 0
 
-    # --- WHERE ---
-    where = path
+    # ------------------------------------------------------------------
+    # WHAT
+    # ------------------------------------------------------------------
+
+    what = STATUS_DESCRIPTIONS.get(
+        status,
+        f"Boot-integrity event with status '{status}'.",
+    )
+
+    # ------------------------------------------------------------------
+    # WHERE
+    # ------------------------------------------------------------------
+
     if protected:
-        where_detail = f"{path} (PROTECTED — high-criticality boot artifact)"
-    else:
-        where_detail = f"{path} (component: {component})"
-
-    # --- WHEN ---
-    ts_iso = anomaly.timestamp_iso
-    try:
-        ts_dt = datetime.fromisoformat(ts_iso)
-        when_str = ts_dt.strftime("%Y-%m-%d %H:%M:%S UTC")
-        hour = ts_dt.hour
-    except (ValueError, TypeError):
-        when_str = ts_iso
-        hour = -1
-
-    temporal_context = ""
-    if profile and hour >= 0:
-        profile_hours = profile.get("hour_distribution", {})
-        if str(hour) not in profile_hours:
-            temporal_context = (
-                f"Hour {hour:02d}:xx UTC was NOT present in the behavioral profile. "
-                "Activity at this hour is outside the established normal pattern."
-            )
-        else:
-            expected_count = profile_hours.get(str(hour), 0)
-            temporal_context = (
-                f"Hour {hour:02d}:xx UTC appeared {expected_count}x in the behavioral profile."
-            )
-    elif not profile:
-        temporal_context = "No behavioral profile available for temporal comparison."
-
-    # --- WHAT CHANGED ---
-    if event and event.integrity_status == "MODIFIED":
-        exp = event.expected_sha256 or "unknown"
-        act = event.actual_sha256 or "unknown"
-        change_detail = (
-            f"SHA-256 mismatch detected.\n"
-            f"  Expected (baseline): {exp}\n"
-            f"  Actual   (current) : {act}"
+        where = (
+            f"{path} "
+            f"(PROTECTED boot artifact; component={component})"
         )
-    elif event and event.integrity_status == "MISSING":
-        exp = event.expected_sha256 or "unknown"
-        change_detail = (
-            f"File no longer exists on filesystem.\n"
-            f"  Expected hash (baseline): {exp}"
-        )
-    elif event and event.integrity_status == "HASH_ERROR":
-        change_detail = "File exists but could not be read. Integrity unknown."
-    elif event and event.integrity_status == "UNTRACKED":
-        change_detail = "File not present in trusted baseline. No expected hash."
     else:
-        change_detail = "No detailed change information available."
+        where = (
+            f"{path} "
+            f"(component={component})"
+        )
 
-    # --- HOW UNUSUAL ---
+    # ------------------------------------------------------------------
+    # WHEN
+    # ------------------------------------------------------------------
+
+    when_str, temporal_context = _build_temporal_context(
+        anomaly.timestamp_iso,
+        profile,
+    )
+
+    # ------------------------------------------------------------------
+    # WHAT CHANGED
+    # ------------------------------------------------------------------
+
+    change_detail = _build_change_detail(event)
+
+    # ------------------------------------------------------------------
+    # HOW UNUSUAL
+    # ------------------------------------------------------------------
+
     if anomaly.score >= 80:
         unusual_level = "Very high evidence strength"
     elif anomaly.score >= 55:
@@ -279,97 +583,305 @@ def explain_finding(
     else:
         unusual_level = "Low evidence strength"
 
-    rule_summary = "; ".join(r.rule_name for r in anomaly.rules_triggered)
+    rule_names = [
+        rule.rule_name
+        for rule in anomaly.rules_triggered
+    ]
+
     unusual_detail = (
-        f"{unusual_level} ({anomaly.score}/100). "
-        f"Rules triggered: {rule_summary or 'none'}."
+        f"{unusual_level}: {anomaly.score}/100. "
+        f"Evidence is based on {len(anomaly.rules_triggered)} "
+        f"triggered rule(s). "
+        f"Rules: {', '.join(rule_names) if rule_names else 'none'}."
     )
 
-    # --- WHY ---
-    why_reasons = anomaly.reasons or ["No specific rules triggered."]
+    # ------------------------------------------------------------------
+    # WHY
+    # ------------------------------------------------------------------
 
-    # --- EVIDENCE ---
-    evidence = []
+    why_reasons = list(anomaly.reasons)
+
+    if not why_reasons:
+        why_reasons = [
+            "No individual anomaly rule produced a contribution."
+        ]
+
+    # ------------------------------------------------------------------
+    # EVIDENCE
+    # ------------------------------------------------------------------
+
+    evidence: list[str] = []
+
     if event:
-        evidence.append(f"Event ID      : {event.event_id or 'N/A'}")
-        evidence.append(f"Timestamp     : {ts_iso}")
-        evidence.append(f"Integrity     : {event.integrity_status}")
-        evidence.append(f"inotify ops   : {', '.join(event.events) or 'N/A'}")
-        evidence.append(f"Risk level    : {event.risk} (score: {event.risk_score})")
-        evidence.append(f"Risk reason   : {event.reason}")
-        if event.expected_sha256:
-            evidence.append(f"Expected SHA  : {event.expected_sha256}")
-        if event.actual_sha256:
-            evidence.append(f"Actual SHA    : {event.actual_sha256}")
-
-    for rule in anomaly.rules_triggered:
         evidence.append(
-            f"Rule {rule.rule_id} [{rule.rule_name}, +{rule.contribution}]: {rule.detail}"
+            f"Event ID: {event.event_id or 'N/A'}"
         )
 
-    # --- RECOMMENDATIONS ---
-    recommendations = _recommendations_for(status, path, component, protected)
+        evidence.append(
+            f"Event type: {event.event_type}"
+        )
+
+        evidence.append(
+            f"Integrity status: {event.integrity_status}"
+        )
+
+        evidence.append(
+            f"Path: {event.path}"
+        )
+
+        evidence.append(
+            f"Component: {component}"
+        )
+
+        evidence.append(
+            f"Protected file: {'YES' if protected else 'NO'}"
+        )
+
+        evidence.append(
+            f"inotify operations: "
+            f"{', '.join(event.events) if event.events else 'N/A'}"
+        )
+
+        evidence.append(
+            f"Risk: {event.risk} "
+            f"(risk score={event.risk_score})"
+        )
+
+        if event.reason:
+            evidence.append(
+                f"Risk reason: {event.reason}"
+            )
+
+        if event.expected_sha256:
+            evidence.append(
+                f"Expected SHA-256: {event.expected_sha256}"
+            )
+
+        if event.actual_sha256:
+            evidence.append(
+                f"Actual SHA-256: {event.actual_sha256}"
+            )
+
+    # Add profile evidence
+    evidence.extend(
+        _profile_evidence(event, profile)
+        if event
+        else []
+    )
+
+    # Add rule evidence
+    for rule in anomaly.rules_triggered:
+        evidence.append(
+            f"Rule {rule.rule_id} "
+            f"[{rule.rule_name}, +{rule.contribution}]: "
+            f"{rule.detail}"
+        )
+
+    # ------------------------------------------------------------------
+    # Sequence evidence
+    # ------------------------------------------------------------------
+
+    matching_sequences: list[dict] = []
+
+    if sequence_findings:
+        for finding in sequence_findings:
+            finding_path = finding.get("path")
+
+            paths = finding.get("paths", [])
+
+            if (
+                finding_path == path
+                or path in paths
+            ):
+                matching_sequences.append(finding)
+
+                evidence.append(
+                    f"Sequence finding: "
+                    f"{finding.get('description', finding.get('type', 'unknown'))}"
+                )
+
+                why_reasons.append(
+                    finding.get(
+                        "description",
+                        f"Sequence detected: {finding.get('type', 'unknown')}",
+                    )
+                )
+
+    # ------------------------------------------------------------------
+    # Recommendations
+    # ------------------------------------------------------------------
+
+    recommendations = _recommendations_for(
+        status=status,
+        path=path,
+        component=component,
+        protected=protected,
+    )
+
+    # ------------------------------------------------------------------
+    # Rule dictionaries
+    # ------------------------------------------------------------------
 
     rule_contribution_dicts = [
         {
-            "rule_id": r.rule_id,
-            "rule_name": r.rule_name,
-            "contribution": r.contribution,
-            "detail": r.detail,
+            "rule_id": rule.rule_id,
+            "rule_name": rule.rule_name,
+            "contribution": rule.contribution,
+            "detail": rule.detail,
         }
-        for r in anomaly.rules_triggered
+        for rule in anomaly.rules_triggered
     ]
+
+    # ------------------------------------------------------------------
+    # Construct Finding
+    # ------------------------------------------------------------------
 
     return Finding(
         event_id=anomaly.event_id,
         classification=anomaly.classification,
         evidence_strength=anomaly.score,
-        timestamp_iso=ts_iso,
+        timestamp_iso=anomaly.timestamp_iso,
+
+        event_type=event_type,
+        integrity_status=status,
+        risk=risk,
+        risk_score=risk_score,
+
         what=what,
-        where=where_detail,
+
+        where=where,
         component=component,
+        protected=protected,
+
         when=when_str,
         temporal_context=temporal_context,
+
         change_detail=change_detail,
+
         unusual_detail=unusual_detail,
+
         why_reasons=why_reasons,
+
         evidence=evidence,
+
         recommendations=recommendations,
+
         rule_contributions=rule_contribution_dicts,
+
+        sequence_findings=matching_sequences,
     )
 
+
+# ---------------------------------------------------------------------------
+# Explain all anomalous/suspicious events
+# ---------------------------------------------------------------------------
 
 def explain_all(
     anomaly_results: list[AnomalyResult],
     events_by_id: dict[str, SecurityEvent],
     profile: Optional[dict] = None,
+    sequence_findings: Optional[list[dict]] = None,
     min_classification: str = "SUSPICIOUS",
 ) -> list[Finding]:
     """
-    Generate explanations for all findings above a severity threshold.
+    Generate explanations for anomaly results.
 
     Args:
-        anomaly_results:  All results from the anomaly detector.
-        events_by_id:     Dict mapping event_id → SecurityEvent.
-        profile:          Behavioral profile (optional).
-        min_classification: Include only SUSPICIOUS and ANOMALOUS (default),
-                            or set to 'ANOMALOUS' for anomalies only.
+        anomaly_results:
+            Results produced by anomaly_detector.analyze_events().
+
+        events_by_id:
+            Mapping from event ID to SecurityEvent.
+
+        profile:
+            Behavioral profile.
+
+        sequence_findings:
+            Findings produced by anomaly_detector.detect_sequences().
+
+        min_classification:
+            "SUSPICIOUS" -> include SUSPICIOUS + ANOMALOUS.
+            "ANOMALOUS"  -> include ANOMALOUS only.
 
     Returns:
-        List of Finding objects, sorted by evidence_strength descending.
+        Findings sorted by evidence strength descending.
     """
-    include = {"SUSPICIOUS", "ANOMALOUS"}
-    if min_classification == "ANOMALOUS":
-        include = {"ANOMALOUS"}
 
-    findings = []
-    for ar in anomaly_results:
-        if ar.classification not in include:
+    if min_classification == "ANOMALOUS":
+        included = {"ANOMALOUS"}
+    else:
+        included = {
+            "SUSPICIOUS",
+            "ANOMALOUS",
+        }
+
+    findings: list[Finding] = []
+
+    for anomaly in anomaly_results:
+
+        if anomaly.classification not in included:
             continue
-        event = events_by_id.get(ar.event_id)
-        finding = explain_finding(ar, event, profile)
+
+        event = events_by_id.get(anomaly.event_id)
+
+        finding = explain_finding(
+            anomaly=anomaly,
+            event=event,
+            profile=profile,
+            sequence_findings=sequence_findings,
+        )
+
         findings.append(finding)
 
-    # Sort highest evidence strength first
-    findings.sort(key=lambda f: f.evidence_strength, reverse=True)
+    # Highest evidence first
+    findings.sort(
+        key=lambda finding: finding.evidence_strength,
+        reverse=True,
+    )
+
     return findings
+
+
+# ---------------------------------------------------------------------------
+# Sequence-only explanations
+# ---------------------------------------------------------------------------
+
+def explain_sequences(
+    sequence_findings: list[dict],
+) -> list[dict]:
+    """
+    Convert detector sequence findings into report-friendly structures.
+
+    This allows sequence detections to appear in reports even when
+    there is no single event that should be considered the trigger.
+    """
+
+    explanations: list[dict] = []
+
+    for finding in sequence_findings:
+
+        finding_type = finding.get("type", "UNKNOWN")
+
+        score = finding.get(
+            "score_contribution",
+            0,
+        )
+
+        description = finding.get(
+            "description",
+            "Suspicious event sequence detected.",
+        )
+
+        explanations.append(
+            {
+                "type": finding_type,
+                "description": description,
+                "evidence_strength": score,
+                "path": finding.get("path"),
+                "paths": finding.get("paths", []),
+                "investigation_required": True,
+                "automatic_remediation": False,
+            }
+        )
+
+    return explanations

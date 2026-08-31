@@ -89,6 +89,27 @@ def build_json_report(
     suspicious_count = sum(1 for r in anomaly_results if r.classification == "SUSPICIOUS")
     anomalous_count = sum(1 for r in anomaly_results if r.classification == "ANOMALOUS")
 
+    # Aggregate only evidence already collected for the analyzed events.  This
+    # avoids inventing a current-time package/journal summary for old records.
+    context_summary = {
+        "events_with_package_activity": 0,
+        "events_with_dpkg_activity": 0,
+        "events_with_apt_activity": 0,
+        "events_with_journal_activity": 0,
+    }
+    for result in anomaly_results:
+        context = result.context if isinstance(result.context, dict) else {}
+        if context.get("package_activity_context"):
+            context_summary["events_with_package_activity"] += 1
+        if context.get("dpkg_activity"):
+            context_summary["events_with_dpkg_activity"] += 1
+        if context.get("apt_activity"):
+            context_summary["events_with_apt_activity"] += 1
+        if any(context.get(key) for key in (
+            "journal_package_activity", "journal_boot_activity", "journal_kernel_activity"
+        )):
+            context_summary["events_with_journal_activity"] += 1
+
     # Risk distribution from raw events
     risk_dist: dict[str, int] = {}
     for ev in events:
@@ -132,6 +153,7 @@ def build_json_report(
             "profile_source_events": profile.get("source_event_count") if profile else None,
             "profile_period": profile.get("analysis_period") if profile else None,
         },
+        "context_summary": context_summary,
         "sequence_findings": sequence_findings,
         "findings": [_finding_to_dict(f) for f in findings],
         "finding_count": len(findings),
@@ -212,6 +234,12 @@ def build_text_report(
             "Profile-dependent rules (R4,R5,R8,R9) were not applied."
         )
 
+    lines.append("")
+    lines.append("  CONTEXT EVIDENCE")
+    lines.append(thin)
+    for label, value in json_report["context_summary"].items():
+        lines.append(f"  {label.replace('_', ' ').title():35} : {value}")
+
     if sequence_findings:
         lines.append("")
         lines.append("  SUSPICIOUS EVENT SEQUENCES")
@@ -285,6 +313,10 @@ def _write_atomic(path: Path, content: str) -> None:
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             fh.write(content)
         os.replace(tmp, path)
+        try:
+            os.chmod(path, 0o644)
+        except OSError:
+            pass
     except Exception:
         try:
             os.unlink(tmp)

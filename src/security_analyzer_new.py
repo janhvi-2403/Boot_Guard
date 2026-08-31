@@ -1,28 +1,84 @@
 #!/usr/bin/env python3
 """
 BootGuard Security Intelligence CLI
-=====================================
+===================================
+
 Phase 1 + Phase 2 command-line interface.
 
+Pipeline:
+
+    events.jsonl
+        |
+        v
+    event_loader
+        |
+        +--------------------------+
+        |                          |
+        v                          v
+    system_context          feature_engine
+        |                          |
+        |                          v
+        |                   anomaly_detector
+        |                          |
+        +--------------------------+
+                   |
+                   v
+            explainability
+                   |
+                   v
+            report_generator
+
+
 Commands:
-  summary          — Phase 1: quick event log summary (no sudo)
-  build-dataset    — Phase 2: extract features → security_events.csv / .json
-  profile create   — Phase 2: create behavioral profile from events (sudo)
-  profile show     — Phase 2: show current behavioral profile
-  analyze          — Phase 2: run anomaly detection (with or without profile)
-  report           — Phase 2: full report → security_report.json / .txt (sudo)
 
-Usage examples:
-  python3 security_analyzer_new.py summary
-  python3 security_analyzer_new.py build-dataset
-  sudo python3 security_analyzer_new.py profile create
-  sudo python3 security_analyzer_new.py profile create --since 2026-08-24T00:00:00+00:00
-  python3 security_analyzer_new.py profile show
-  sudo python3 security_analyzer_new.py analyze
-  sudo python3 security_analyzer_new.py report
+    summary
+        Phase 1: quick event-log summary.
 
-All Phase 2 analysis is based exclusively on real events from events.jsonl.
-No synthetic data is used in any production output.
+    build-dataset
+        Phase 2: extract behavioral/context features and build dataset.
+
+    profile create
+        Create behavioral profile from real BootGuard events.
+
+    profile show
+        Display current behavioral profile.
+
+    analyze
+        Run deterministic anomaly detection.
+
+    report
+        Generate complete JSON + TXT security report.
+
+
+Examples:
+
+    sudo python3 security_analyzer_new.py summary
+
+    sudo python3 security_analyzer_new.py build-dataset
+
+    sudo python3 security_analyzer_new.py profile create
+
+    sudo python3 security_analyzer_new.py profile create \
+        --since 2026-08-24T00:00:00+00:00
+
+    sudo python3 security_analyzer_new.py profile show
+
+    sudo python3 security_analyzer_new.py analyze
+
+    sudo python3 security_analyzer_new.py report
+
+
+Design principles:
+
+    - Real BootGuard events only.
+    - No synthetic production events.
+    - Deterministic analysis.
+    - Explainable decisions.
+    - System context is collected using the REAL event path
+      and REAL event timestamp.
+    - Failure of context collection does not break Phase 1.
+    - Integrity verification remains the source of truth.
+    - Correlation provides contextual evidence only.
 """
 
 from __future__ import annotations
@@ -31,249 +87,1100 @@ import argparse
 import logging
 import sys
 from collections import Counter
+from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any, Optional
+
 
 from event_loader import EVENT_LOG, load_events
+
 
 logger = logging.getLogger("bootguard.cli")
 
 
-# ---------------------------------------------------------------------------
-# summary  (Phase 1 backward-compatible)
-# ---------------------------------------------------------------------------
+# ============================================================================
+# SYSTEM CONTEXT
+# ============================================================================
 
-def cmd_summary(args) -> None:
-    """Quick summary of the event log — equivalent to old security_analyzer_new.py."""
-    events, malformed = load_events(args.log)
+def _get_event_timestamp(event: Any) -> Optional[datetime]:
+    """
+    Safely obtain the timestamp from a BootGuard event.
 
-    if malformed:
-        print(f"[WARNING] {malformed} malformed line(s) skipped in event log.")
+    The event_loader normally provides a datetime object.
+
+    This helper also supports ISO strings so the CLI remains
+    compatible with future event implementations.
+    """
+
+    timestamp = getattr(
+        event,
+        "timestamp",
+        None,
+    )
+
+    if timestamp is None:
+        return None
+
+    if isinstance(timestamp, datetime):
+
+        if timestamp.tzinfo is None:
+            return timestamp.replace(
+                tzinfo=timezone.utc
+            )
+
+        return timestamp
+
+    if isinstance(timestamp, str):
+
+        try:
+
+            value = datetime.fromisoformat(
+                timestamp
+            )
+
+            if value.tzinfo is None:
+                value = value.replace(
+                    tzinfo=timezone.utc
+                )
+
+            return value
+
+        except ValueError:
+
+            logger.warning(
+                "Could not parse event timestamp: %s",
+                timestamp,
+            )
+
+    return None
+
+
+def _get_event_path(event: Any) -> Optional[str]:
+    """
+    Safely obtain the affected filesystem path.
+
+    SecurityEvent implementations may expose the path as
+    `path` or, in older versions, `event_path`.
+    """
+
+    path = getattr(
+        event,
+        "path",
+        None,
+    )
+
+    if path:
+        return str(path)
+
+    path = getattr(
+        event,
+        "event_path",
+        None,
+    )
+
+    if path:
+        return str(path)
+
+    return None
+
+
+def _load_system_context(
+    events: list,
+) -> Optional[dict[str, Any]]:
+    """
+    Collect REAL system context for a real BootGuard event.
+
+    IMPORTANT:
+
+    The context collector must receive:
+
+        event_path
+        event_timestamp
+
+    from the actual BootGuard event.
+
+    We do NOT use a fake /boot/config path.
+
+    We also do NOT silently replace the event timestamp with
+    the current time.
+
+    The resulting context can later be passed to
+    event_correlation.py.
+    """
+
+    # ------------------------------------------------------------------
+    # No events
+    # ------------------------------------------------------------------
 
     if not events:
-        print("[INFO] No valid BootGuard events found.")
-        print(f"       Event log: {args.log}")
+
+        logger.info(
+            "No BootGuard events available for context collection."
+        )
+
+        return None
+
+    # ------------------------------------------------------------------
+    # Import system_context
+    # ------------------------------------------------------------------
+
+    try:
+
+        from system_context import collect_contexts
+
+    except ImportError as exc:
+
+        logger.warning(
+            "system_context.py could not be imported: %s",
+            exc,
+        )
+
+        return None
+
+    except Exception as exc:
+
+        logger.warning(
+            "system_context import failed: %s",
+            exc,
+        )
+
+        return None
+
+    # ------------------------------------------------------------------
+    # Collect context using every actual event path and timestamp. A generic
+    # current-time context would falsely associate historical activity.
+    # ------------------------------------------------------------------
+
+    try:
+
+        logger.info(
+            "Collecting live BOSS Linux system context..."
+        )
+
+        logger.info(
+            "Collecting context for %d event(s).",
+            len(events),
+        )
+
+        context = collect_contexts(events)
+
+        if not isinstance(
+            context,
+            dict,
+        ):
+
+            logger.warning(
+                "system_context.collect_context() "
+                "returned an unexpected object."
+            )
+
+            return None
+
+        logger.info(
+            "System context collected successfully."
+        )
+
+        return context
+
+    except TypeError as exc:
+
+        logger.warning(
+            "system_context API mismatch: %s",
+            exc,
+        )
+
+    except Exception as exc:
+
+        logger.warning(
+            "System context collection failed: %s",
+            exc,
+        )
+
+    return None
+
+
+# ============================================================================
+# CONTEXT SUMMARY
+# ============================================================================
+
+def _print_context_summary(
+    context: Optional[Any],
+) -> None:
+    """
+    Print a compact summary of system context.
+
+    The full context may contain many journal and package entries,
+    so only important indicators are displayed.
+    """
+
+    if context is None:
+
+        print(
+            "[INFO] System context unavailable."
+        )
+
+        print(
+            "       Continuing with available event data."
+        )
+
+        return
+
+    print(
+        "[OK] System context collected successfully."
+    )
+
+    if not isinstance(
+        context,
+        dict,
+    ):
+
+        return
+
+    # ------------------------------------------------------------------
+    # General information
+    # ------------------------------------------------------------------
+
+    contexts = context.get("by_event_id", {})
+    latest = next(reversed(contexts.values()), {}) if contexts else {}
+    if not isinstance(latest, dict):
+        latest = {}
+    event_path = latest.get("event_path")
+    event_timestamp = latest.get("event_timestamp")
+
+    print(
+        f"       Event path      : {event_path}"
+    )
+
+    print(
+        f"       Event timestamp : {event_timestamp}"
+    )
+
+    # ------------------------------------------------------------------
+    # DPKG
+    # ------------------------------------------------------------------
+
+    dpkg = latest.get(
+        "dpkg",
+        {},
+    )
+
+    if isinstance(
+        dpkg,
+        dict,
+    ):
+
+        print(
+            "       DPKG available  : "
+            f"{dpkg.get('available', False)}"
+        )
+
+        print(
+            "       DPKG activity   : "
+            f"{dpkg.get('activity_found', False)}"
+        )
+
+        print(
+            "       DPKG events     : "
+            f"{len(dpkg.get('events', []))}"
+        )
+
+    # ------------------------------------------------------------------
+    # APT
+    # ------------------------------------------------------------------
+
+    apt = latest.get(
+        "apt",
+        {},
+    )
+
+    if isinstance(
+        apt,
+        dict,
+    ):
+
+        print(
+            "       APT available   : "
+            f"{apt.get('available', False)}"
+        )
+
+        print(
+            "       APT activity    : "
+            f"{apt.get('activity_found', False)}"
+        )
+
+        print(
+            "       APT events      : "
+            f"{len(apt.get('events', []))}"
+        )
+
+    # ------------------------------------------------------------------
+    # Journal
+    # ------------------------------------------------------------------
+
+    journal = latest.get(
+        "journal",
+        {},
+    )
+
+    if isinstance(
+        journal,
+        dict,
+    ):
+
+        print(
+            "       Journal         : "
+            f"{journal.get('available', False)}"
+        )
+
+        print(
+            "       Journal activity: "
+            f"{journal.get('activity_found', False)}"
+        )
+
+        print(
+            "       Journal events  : "
+            f"{len(journal.get('events', []))}"
+        )
+
+    # ------------------------------------------------------------------
+    # Package ownership
+    # ------------------------------------------------------------------
+
+    package_owner = latest.get(
+        "package_owner",
+        {},
+    )
+
+    if isinstance(
+        package_owner,
+        dict,
+    ):
+
+        print(
+            "       Package managed : "
+            f"{package_owner.get('owned', False)}"
+        )
+
+        print(
+            "       Package         : "
+            f"{package_owner.get('package')}"
+        )
+
+
+# ============================================================================
+# SUMMARY
+# ============================================================================
+
+def cmd_summary(
+    args,
+) -> None:
+    """
+    Phase 1 backward-compatible event-log summary.
+
+    No system context is required.
+    """
+
+    events, malformed = load_events(
+        args.log
+    )
+
+    if malformed:
+
+        print(
+            f"[WARNING] {malformed} malformed "
+            f"line(s) skipped in event log."
+        )
+
+    if not events:
+
+        print(
+            "[INFO] No valid BootGuard events found."
+        )
+
+        print(
+            f"       Event log: {args.log}"
+        )
+
         return
 
     status_counter: Counter = Counter()
+
     risk_counter: Counter = Counter()
+
     event_name_counter: Counter = Counter()
+
     path_counter: Counter = Counter()
 
     for ev in events:
+
         if ev.integrity_status:
-            status_counter[ev.integrity_status] += 1
+
+            status_counter[
+                ev.integrity_status
+            ] += 1
+
         if ev.risk:
-            risk_counter[ev.risk] += 1
-        for op in ev.events:
-            event_name_counter[op] += 1
+
+            risk_counter[
+                ev.risk
+            ] += 1
+
+        for operation in ev.events:
+
+            event_name_counter[
+                operation
+            ] += 1
+
         if ev.path:
-            path_counter[ev.path] += 1
+
+            path_counter[
+                ev.path
+            ] += 1
 
     print()
     print("=" * 60)
-    print("        BOOTGUARD SECURITY ANALYSIS")
+    print(
+        "        BOOTGUARD SECURITY ANALYSIS"
+    )
     print("=" * 60)
+
     print()
-    print(f"Total events: {len(events)}")
+    print(
+        f"Total events: {len(events)}"
+    )
 
     print()
     print("Integrity Status")
     print("-" * 30)
-    for status, count in sorted(status_counter.items()):
-        print(f"{status:20} : {count}")
+
+    for status, count in sorted(
+        status_counter.items()
+    ):
+
+        print(
+            f"{status:20} : {count}"
+        )
 
     print()
     print("Risk Levels")
     print("-" * 30)
-    for risk, count in sorted(risk_counter.items()):
-        print(f"{risk:20} : {count}")
+
+    for risk, count in sorted(
+        risk_counter.items()
+    ):
+
+        print(
+            f"{risk:20} : {count}"
+        )
 
     print()
     print("Filesystem Events")
     print("-" * 30)
-    for name, count in sorted(event_name_counter.items()):
-        print(f"{name:20} : {count}")
+
+    for name, count in sorted(
+        event_name_counter.items()
+    ):
+
+        print(
+            f"{name:20} : {count}"
+        )
 
     print()
     print("Top Affected Paths")
     print("-" * 30)
-    for path, count in path_counter.most_common(20):
-        print(f"{count:3}  {path}")
+
+    for path, count in path_counter.most_common(
+        20
+    ):
+
+        print(
+            f"{count:3}  {path}"
+        )
 
     print()
     print("=" * 60)
 
 
-# ---------------------------------------------------------------------------
-# build-dataset  (Phase 2)
-# ---------------------------------------------------------------------------
+# ============================================================================
+# BUILD DATASET
+# ============================================================================
 
-def cmd_build_dataset(args) -> None:
+def cmd_build_dataset(
+    args,
+) -> None:
+    """
+    Phase 2 dataset construction.
+
+    dataset_builder remains responsible for feature extraction
+    and serialization.
+    """
+
     from dataset_builder import build_dataset
-    build_dataset(log_path=args.log)
+
+    try:
+
+        build_dataset(
+            log_path=args.log
+        )
+
+    except TypeError:
+
+        logger.warning(
+            "dataset_builder.build_dataset() "
+            "does not accept log_path. "
+            "Using compatibility mode."
+        )
+
+        build_dataset()
 
 
-# ---------------------------------------------------------------------------
-# profile  (Phase 2)
-# ---------------------------------------------------------------------------
+# ============================================================================
+# PROFILE
+# ============================================================================
 
-def cmd_profile(args) -> None:
-    from profile_engine import cmd_create, cmd_show
+def cmd_profile(
+    args,
+) -> None:
+    """
+    Manage behavioral profile.
+    """
+
+    from profile_engine import (
+        cmd_create,
+        cmd_show,
+    )
+
     if args.profile_command == "create":
-        cmd_create(args)
+
+        cmd_create(
+            args
+        )
+
     elif args.profile_command == "show":
-        cmd_show(args)
+
+        cmd_show(
+            args
+        )
+
     else:
-        print("[ERROR] Unknown profile subcommand.", file=sys.stderr)
+
+        print(
+            "[ERROR] Unknown profile subcommand.",
+            file=sys.stderr,
+        )
+
         sys.exit(1)
 
 
-# ---------------------------------------------------------------------------
-# analyze  (Phase 2)
-# ---------------------------------------------------------------------------
+# ============================================================================
+# ANALYZE
+# ============================================================================
 
-def cmd_analyze(args) -> None:
+def cmd_analyze(
+    args,
+) -> None:
     """
     Run Phase 2 anomaly detection.
 
-    Loads events, optionally loads behavioral profile, runs anomaly detector,
-    and prints per-finding summaries.
-    """
-    from anomaly_detector import analyze_events
-    from profile_engine import load_profile
+    Pipeline:
 
-    events, malformed = load_events(args.log)
+        events
+          |
+          v
+        behavioral profile
+          |
+          v
+        system context
+          |
+          v
+        anomaly detector
+          |
+          v
+        results
+    """
+
+    from anomaly_detector import (
+        analyze_events,
+    )
+
+    from profile_engine import (
+        load_profile,
+    )
+
+    # ------------------------------------------------------------------
+    # Load events
+    # ------------------------------------------------------------------
+
+    events, malformed = load_events(
+        args.log
+    )
 
     if not events:
-        print("[INFO] No events to analyze.")
+
+        print(
+            "[INFO] No events to analyze."
+        )
+
         return
 
     if malformed:
-        print(f"[WARNING] {malformed} malformed event lines skipped.")
 
-    # Load profile (optional — analysis runs without it, with reduced rules)
+        print(
+            f"[WARNING] {malformed} malformed "
+            f"event lines skipped."
+        )
+
+    print(
+        f"[INFO] Loaded {len(events)} "
+        f"BootGuard events."
+    )
+
+    # ------------------------------------------------------------------
+    # Load profile
+    # ------------------------------------------------------------------
+
     try:
+
         profile = load_profile()
+
     except Exception as exc:
-        print(f"[WARNING] Could not load profile: {exc}")
+
+        print(
+            f"[WARNING] Could not load profile: {exc}"
+        )
+
         profile = None
 
     if profile:
-        print(f"[OK] Behavioral profile loaded (version {profile.get('profile_version')}).")
-    else:
+
         print(
-            "[INFO] No behavioral profile found. "
-            "Profile-dependent rules will not be applied.\n"
-            "       Create a profile: sudo python3 security_analyzer_new.py profile create"
+            "[OK] Behavioral profile loaded "
+            f"(version "
+            f"{profile.get('profile_version', 'unknown')})."
         )
 
-    anomaly_results, sequence_findings = analyze_events(events, profile)
+    else:
 
-    normal = sum(1 for r in anomaly_results if r.classification == "NORMAL")
-    suspicious = sum(1 for r in anomaly_results if r.classification == "SUSPICIOUS")
-    anomalous = sum(1 for r in anomaly_results if r.classification == "ANOMALOUS")
+        print(
+            "[INFO] No behavioral profile found."
+        )
+
+        print(
+            "       Create one with:"
+        )
+
+        print(
+            "       sudo python3 "
+            "security_analyzer_new.py "
+            "profile create"
+        )
+
+    # ------------------------------------------------------------------
+    # Collect real system context
+    # ------------------------------------------------------------------
+
+    print()
+
+    system_context = _load_system_context(
+        events
+    )
+
+    _print_context_summary(
+        system_context
+    )
+
+    # ------------------------------------------------------------------
+    # Anomaly detection
+    #
+    # The current anomaly_detector API receives:
+    #
+    #     events
+    #     profile
+    #
+    # Contextual feature integration remains handled by the
+    # feature/correlation pipeline.
+    # ------------------------------------------------------------------
+
+    anomaly_results, sequence_findings = analyze_events(
+        events, profile, system_context=system_context
+    )
+
+    # ------------------------------------------------------------------
+    # Count classifications
+    # ------------------------------------------------------------------
+
+    normal = sum(
+        1
+        for result in anomaly_results
+        if result.classification == "NORMAL"
+    )
+
+    suspicious = sum(
+        1
+        for result in anomaly_results
+        if result.classification == "SUSPICIOUS"
+    )
+
+    anomalous = sum(
+        1
+        for result in anomaly_results
+        if result.classification == "ANOMALOUS"
+    )
+
+    # ------------------------------------------------------------------
+    # Display
+    # ------------------------------------------------------------------
 
     print()
     print("=" * 60)
-    print("  BOOTGUARD ANOMALY DETECTION RESULTS")
+    print(
+        "  BOOTGUARD ANOMALY DETECTION RESULTS"
+    )
     print("=" * 60)
-    print(f"  Events analyzed  : {len(events)}")
-    print(f"  Normal           : {normal}")
-    print(f"  Suspicious       : {suspicious}")
-    print(f"  Anomalous        : {anomalous}")
+
+    print(
+        f"  Events analyzed  : {len(events)}"
+    )
+
+    print(
+        f"  Normal           : {normal}"
+    )
+
+    print(
+        f"  Suspicious       : {suspicious}"
+    )
+
+    print(
+        f"  Anomalous        : {anomalous}"
+    )
+
+    # ------------------------------------------------------------------
+    # Sequence findings
+    # ------------------------------------------------------------------
 
     if sequence_findings:
-        print()
-        print(f"  Suspicious Sequences Detected: {len(sequence_findings)}")
-        for sf in sequence_findings:
-            print(f"    [{sf.get('type')}] {sf.get('description', '')}")
 
-    non_normal = [r for r in anomaly_results if r.classification != "NORMAL"]
+        print()
+
+        print(
+            "  Suspicious Sequences Detected: "
+            f"{len(sequence_findings)}"
+        )
+
+        for finding in sequence_findings:
+
+            print(
+                f"    [{finding.get('type')}] "
+                f"{finding.get('description', '')}"
+            )
+
+    # ------------------------------------------------------------------
+    # Non-normal findings
+    # ------------------------------------------------------------------
+
+    non_normal = [
+        result
+        for result in anomaly_results
+        if result.classification != "NORMAL"
+    ]
+
     if non_normal:
+
         print()
-        print("  Non-Normal Findings:")
-        print("-" * 60)
-        for result in sorted(non_normal, key=lambda r: r.score, reverse=True):
-            print(f"  [{result.classification:10}] score={result.score:3}  {result.path}")
-            for reason in result.reasons[:2]:  # top 2 reasons
-                print(f"                   • {reason}")
+
+        print(
+            "  Non-Normal Findings:"
+        )
+
+        print(
+            "-" * 60
+        )
+
+        for result in sorted(
+            non_normal,
+            key=lambda r: r.score,
+            reverse=True,
+        ):
+
+            print(
+                f"  [{result.classification:10}] "
+                f"score={result.score:3}  "
+                f"{result.path}"
+            )
+
+            for reason in result.reasons[:2]:
+
+                print(
+                    f"                   • {reason}"
+                )
+
     else:
+
         print()
-        print("  No suspicious or anomalous findings detected.")
+
+        print(
+            "  No suspicious or anomalous findings detected."
+        )
 
     print()
-    print("  Run 'sudo python3 security_analyzer_new.py report' for full details.")
-    print("=" * 60)
+
+    print(
+        "  For the complete report run:"
+    )
+
+    print(
+        "  sudo python3 "
+        "security_analyzer_new.py report"
+    )
+
+    print()
+
+    print(
+        "=" * 60
+    )
 
 
-# ---------------------------------------------------------------------------
-# report  (Phase 2)
-# ---------------------------------------------------------------------------
+# ============================================================================
+# REPORT
+# ============================================================================
 
-def cmd_report(args) -> None:
-    """Generate full security report (JSON + text)."""
-    from anomaly_detector import analyze_events
-    from explainability import explain_all
-    from profile_engine import load_profile
-    from report_generator import REPORT_JSON, REPORT_TXT, generate_reports
+def cmd_report(
+    args,
+) -> None:
+    """
+    Generate the complete BootGuard security report.
 
-    events, malformed = load_events(args.log)
+    Outputs:
+
+        security_report.json
+        security_report.txt
+    """
+
+    from anomaly_detector import (
+        analyze_events,
+    )
+
+    from explainability import (
+        explain_all,
+    )
+
+    from profile_engine import (
+        load_profile,
+    )
+
+    from report_generator import (
+        generate_reports,
+    )
+
+    # ------------------------------------------------------------------
+    # Load events
+    # ------------------------------------------------------------------
+
+    events, malformed = load_events(
+        args.log
+    )
 
     if not events:
-        print("[INFO] No events to report on.")
+
+        print(
+            "[INFO] No events to report on."
+        )
+
         return
 
     if malformed:
-        print(f"[WARNING] {malformed} malformed event lines skipped.")
 
-    try:
-        profile = load_profile()
-    except Exception as exc:
-        print(f"[WARNING] Could not load profile: {exc}")
-        profile = None
+        print(
+            f"[WARNING] {malformed} malformed "
+            f"event lines skipped."
+        )
 
-    anomaly_results, sequence_findings = analyze_events(events, profile)
-
-    events_by_id = {ev.event_id: ev for ev in events if ev.event_id}
-    findings = explain_all(anomaly_results, events_by_id, profile)
-
-    json_path, txt_path = generate_reports(
-        events, anomaly_results, findings, sequence_findings, profile
+    print(
+        f"[INFO] Loaded {len(events)} "
+        f"BootGuard events."
     )
 
-    normal = sum(1 for r in anomaly_results if r.classification == "NORMAL")
-    suspicious = sum(1 for r in anomaly_results if r.classification == "SUSPICIOUS")
-    anomalous = sum(1 for r in anomaly_results if r.classification == "ANOMALOUS")
+    # ------------------------------------------------------------------
+    # Load profile
+    # ------------------------------------------------------------------
 
-    print()
-    print("=" * 60)
-    print("  BOOTGUARD SECURITY REPORT GENERATED")
-    print("=" * 60)
-    print(f"  Events analyzed  : {len(events)}")
-    print(f"  Normal           : {normal}")
-    print(f"  Suspicious       : {suspicious}")
-    print(f"  Anomalous        : {anomalous}")
-    print(f"  Findings         : {len(findings)}")
-    print(f"  Sequences        : {len(sequence_findings)}")
-    print()
-    print(f"  JSON report : {json_path}")
-    print(f"  Text report : {txt_path}")
-    print()
-
-    # Print text report to stdout as well
     try:
-        print(txt_path.read_text(encoding="utf-8"))
-    except OSError as exc:
-        print(f"[WARNING] Could not read text report: {exc}")
+
+        profile = load_profile()
+
+    except Exception as exc:
+
+        print(
+            f"[WARNING] Could not load profile: {exc}"
+        )
+
+        profile = None
+
+    # ------------------------------------------------------------------
+    # Collect real system context
+    # ------------------------------------------------------------------
+
+    print()
+
+    print(
+        "[INFO] Collecting Phase 2 system context..."
+    )
+
+    system_context = _load_system_context(
+        events
+    )
+
+    _print_context_summary(
+        system_context
+    )
+
+    # ------------------------------------------------------------------
+    # Anomaly detection
+    # ------------------------------------------------------------------
+
+    anomaly_results, sequence_findings = analyze_events(
+        events,
+        profile,
+        system_context=system_context,
+    )
+
+    # ------------------------------------------------------------------
+    # Build event lookup
+    # ------------------------------------------------------------------
+
+    events_by_id = {
+        event.event_id: event
+        for event in events
+        if event.event_id
+    }
+
+    # ------------------------------------------------------------------
+    # Explain results
+    # ------------------------------------------------------------------
+
+    findings = explain_all(
+        anomaly_results,
+        events_by_id,
+        profile,
+    )
+
+    # ------------------------------------------------------------------
+    # Generate reports
+    # ------------------------------------------------------------------
+
+    json_path, txt_path = generate_reports(
+        events,
+        anomaly_results,
+        findings,
+        sequence_findings,
+        profile,
+    )
+
+    # ------------------------------------------------------------------
+    # Counts
+    # ------------------------------------------------------------------
+
+    normal = sum(
+        1
+        for result in anomaly_results
+        if result.classification == "NORMAL"
+    )
+
+    suspicious = sum(
+        1
+        for result in anomaly_results
+        if result.classification == "SUSPICIOUS"
+    )
+
+    anomalous = sum(
+        1
+        for result in anomaly_results
+        if result.classification == "ANOMALOUS"
+    )
+
+    # ------------------------------------------------------------------
+    # Report status
+    # ------------------------------------------------------------------
+
+    print()
 
     print("=" * 60)
 
+    print(
+        "  BOOTGUARD SECURITY REPORT GENERATED"
+    )
 
-# ---------------------------------------------------------------------------
-# CLI entry point
-# ---------------------------------------------------------------------------
+    print("=" * 60)
+
+    print(
+        f"  Events analyzed  : {len(events)}"
+    )
+
+    print(
+        f"  Normal           : {normal}"
+    )
+
+    print(
+        f"  Suspicious       : {suspicious}"
+    )
+
+    print(
+        f"  Anomalous        : {anomalous}"
+    )
+
+    print(
+        f"  Findings         : {len(findings)}"
+    )
+
+    print(
+        f"  Sequences        : {len(sequence_findings)}"
+    )
+
+    print()
+
+    print(
+        f"  JSON report : {json_path}"
+    )
+
+    print(
+        f"  Text report : {txt_path}"
+    )
+
+    print()
+
+    # ------------------------------------------------------------------
+    # Print text report
+    # ------------------------------------------------------------------
+
+    try:
+
+        print(
+            txt_path.read_text(
+                encoding="utf-8"
+            )
+        )
+
+    except OSError as exc:
+
+        print(
+            "[WARNING] Could not read "
+            f"text report: {exc}"
+        )
+
+    print(
+        "=" * 60
+    )
+
+
+# ============================================================================
+# CLI
+# ============================================================================
 
 def main() -> None:
+    """
+    Main BootGuard CLI entry point.
+    """
+
     logging.basicConfig(
         level=logging.INFO,
         format="[%(levelname)s] %(message)s",
@@ -289,82 +1196,190 @@ def main() -> None:
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
 
+    # ------------------------------------------------------------------
+    # Global arguments
+    # ------------------------------------------------------------------
+
     parser.add_argument(
         "--log",
         type=Path,
         default=EVENT_LOG,
-        help=f"Path to events.jsonl (default: {EVENT_LOG})",
+        help=(
+            "Path to events.jsonl "
+            f"(default: {EVENT_LOG})"
+        ),
     )
 
-    subparsers = parser.add_subparsers(dest="command", required=True)
+    # ------------------------------------------------------------------
+    # Main commands
+    # ------------------------------------------------------------------
 
-    # --- summary ---
+    subparsers = parser.add_subparsers(
+        dest="command",
+        required=True,
+    )
+
+    # ------------------------------------------------------------------
+    # summary
+    # ------------------------------------------------------------------
+
     subparsers.add_parser(
         "summary",
-        help="Phase 1: quick event log summary",
+        help=(
+            "Phase 1: quick event log summary"
+        ),
     )
 
-    # --- build-dataset ---
+    # ------------------------------------------------------------------
+    # build-dataset
+    # ------------------------------------------------------------------
+
     subparsers.add_parser(
         "build-dataset",
-        help="Phase 2: extract features → security_events.csv / .json",
+        help=(
+            "Phase 2: extract features and "
+            "build security dataset"
+        ),
     )
 
-    # --- profile ---
+    # ------------------------------------------------------------------
+    # profile
+    # ------------------------------------------------------------------
+
     profile_parser = subparsers.add_parser(
         "profile",
-        help="Phase 2: manage behavioral profile",
+        help=(
+            "Phase 2: manage behavioral profile"
+        ),
     )
+
     profile_sub = profile_parser.add_subparsers(
         dest="profile_command",
         required=True,
     )
 
-    profile_create = profile_sub.add_parser("create", help="Create behavioral profile")
+    # ------------------------------------------------------------------
+    # profile create
+    # ------------------------------------------------------------------
+
+    profile_create = profile_sub.add_parser(
+        "create",
+        help="Create behavioral profile",
+    )
+
     profile_create.add_argument(
         "--since",
         type=str,
         default=None,
-        help="Include events at or after this ISO 8601 datetime",
+        help=(
+            "Include events at or after "
+            "this ISO 8601 datetime"
+        ),
     )
+
     profile_create.add_argument(
         "--until",
         type=str,
         default=None,
-        help="Include events before this ISO 8601 datetime",
+        help=(
+            "Include events before "
+            "this ISO 8601 datetime"
+        ),
     )
 
-    profile_sub.add_parser("show", help="Show current behavioral profile")
+    # ------------------------------------------------------------------
+    # profile show
+    # ------------------------------------------------------------------
 
-    # --- analyze ---
+    profile_sub.add_parser(
+        "show",
+        help="Show current behavioral profile",
+    )
+
+    # ------------------------------------------------------------------
+    # analyze
+    # ------------------------------------------------------------------
+
     subparsers.add_parser(
         "analyze",
-        help="Phase 2: run anomaly detection",
+        help=(
+            "Phase 2: run anomaly detection"
+        ),
     )
 
-    # --- report ---
+    # ------------------------------------------------------------------
+    # report
+    # ------------------------------------------------------------------
+
     subparsers.add_parser(
         "report",
-        help="Phase 2: generate full security report",
+        help=(
+            "Phase 2: generate full security report"
+        ),
     )
+
+    # ------------------------------------------------------------------
+    # Parse
+    # ------------------------------------------------------------------
 
     args = parser.parse_args()
 
+    # ------------------------------------------------------------------
+    # Dispatch
+    # ------------------------------------------------------------------
+
     dispatch = {
-        "summary":       cmd_summary,
+        "summary": cmd_summary,
         "build-dataset": cmd_build_dataset,
-        "profile":       cmd_profile,
-        "analyze":       cmd_analyze,
-        "report":        cmd_report,
+        "profile": cmd_profile,
+        "analyze": cmd_analyze,
+        "report": cmd_report,
     }
 
-    handler = dispatch.get(args.command)
+    handler = dispatch.get(
+        args.command
+    )
+
     if handler:
-        handler(args)
+
+        try:
+
+            handler(
+                args
+            )
+
+        except KeyboardInterrupt:
+
+            print(
+                "\n[INFO] Operation interrupted."
+            )
+
+            sys.exit(130)
+
+        except Exception as exc:
+
+            logger.exception(
+                "BootGuard command failed."
+            )
+
+            print(
+                f"[ERROR] {exc}",
+                file=sys.stderr,
+            )
+
+            sys.exit(1)
+
     else:
+
         parser.print_help()
+
         sys.exit(1)
 
 
+# ============================================================================
+# ENTRY POINT
+# ============================================================================
+
 if __name__ == "__main__":
+
     main()

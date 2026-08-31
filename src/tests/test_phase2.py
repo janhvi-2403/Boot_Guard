@@ -199,6 +199,32 @@ class TestEventLoader(unittest.TestCase):
         self.assertEqual(ts.year, 1970)
 
 
+class TestSystemContext(unittest.TestCase):
+
+    def test_collect_contexts_uses_each_event_timestamp(self):
+        """Historical events must not be replaced by current-time context."""
+        from system_context import collect_contexts
+        first = make_event(timestamp=datetime(2026, 8, 24, 1, tzinfo=timezone.utc))
+        second = make_event(timestamp=datetime(2026, 8, 24, 2, tzinfo=timezone.utc))
+        with patch("system_context.collect_context", return_value={"ok": True}) as collect:
+            envelope = collect_contexts([first, second])
+        self.assertEqual(collect.call_count, 2)
+        self.assertEqual(collect.call_args_list[0].kwargs["event_timestamp"], first.timestamp)
+        self.assertEqual(collect.call_args_list[1].kwargs["event_timestamp"], second.timestamp)
+        self.assertIn(first.event_id, envelope["by_event_id"])
+
+    def test_dpkg_timestamp_window_is_historical(self):
+        """Parsed DPKG activity is retained only inside the given interval."""
+        from system_context import parse_dpkg_timestamp, timestamp_in_window
+        inside = parse_dpkg_timestamp("2026-08-24 01:02:00 upgrade linux-image:amd64 1 2")
+        outside = parse_dpkg_timestamp("2026-08-24 02:02:00 upgrade linux-image:amd64 1 2")
+        self.assertIsNotNone(inside)
+        since = inside - timedelta(minutes=1)
+        until = inside + timedelta(minutes=1)
+        self.assertTrue(timestamp_in_window(inside, since, until))
+        self.assertFalse(timestamp_in_window(outside, since, until))
+
+
 # ---------------------------------------------------------------------------
 # Feature Engine Tests
 # ---------------------------------------------------------------------------
@@ -375,7 +401,8 @@ class TestProfileEngine(unittest.TestCase):
 
             profile = build_profile(events_path=log_path)
 
-            self.assertEqual(profile["schema_version"], 1)
+            from profile_engine import PROFILE_SCHEMA_VERSION
+            self.assertEqual(profile["schema_version"], PROFILE_SCHEMA_VERSION)
             self.assertEqual(profile["source_event_count"], 10)
             self.assertIn("status_distribution", profile)
             self.assertIn("risk_distribution", profile)

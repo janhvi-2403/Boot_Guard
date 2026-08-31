@@ -1,0 +1,26 @@
+[
+    {
+        "timestamp": "2026-08-23T12:21:47.485859",
+        "kernel_changed": 0,
+        "initramfs_changed": 0,
+        "grub_changed": 0,
+        "new_file": 0,
+        "removed_file": 0,
+        "size_changed": 0,
+        "number_of_changes": 0,
+        "expected_event": 1,
+        "anomaly": 0
+    },
+    {
+        "timestamp": "2026-08-23T12:30:59.951588",
+        "kernel_changed": 0,
+        "initramfs_changed": 0,
+        "grub_changed": 0,
+        "new_file": 0,
+        "removed_file": 0,
+        "size_changed": 0,
+        "number_of_changes": 0,
+        "expected_event": 1,
+        "anomaly": 0
+    }
+]

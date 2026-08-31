@@ -1,0 +1,46 @@
+[
+    {
+        "file": "vmlinuz-6.1.0-51-amd64",
+        "file_exists": 1,
+        "hash_known": 1,
+        "hash_changed": 0,
+        "size_changed": 0,
+        "new_file": 0,
+        "removed_file": 0,
+        "is_kernel": 1,
+        "is_initramfs": 0
+    },
+    {
+        "file": "vmlinuz-6.1.0-10-amd64",
+        "file_exists": 1,
+        "hash_known": 1,
+        "hash_changed": 0,
+        "size_changed": 0,
+        "new_file": 0,
+        "removed_file": 0,
+        "is_kernel": 1,
+        "is_initramfs": 0
+    },
+    {
+        "file": "initrd.img-6.1.0-10-amd64",
+        "file_exists": 1,
+        "hash_known": 1,
+        "hash_changed": 0,
+        "size_changed": 0,
+        "new_file": 0,
+        "removed_file": 0,
+        "is_kernel": 0,
+        "is_initramfs": 1
+    },
+    {
+        "file": "initrd.img-6.1.0-51-amd64",
+        "file_exists": 1,
+        "hash_known": 1,
+        "hash_changed": 0,
+        "size_changed": 0,
+        "new_file": 0,
+        "removed_file": 0,
+        "is_kernel": 0,
+        "is_initramfs": 1
+    }
+]
