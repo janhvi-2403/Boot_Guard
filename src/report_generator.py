@@ -44,7 +44,7 @@ REPORT_DIR = Path("/var/lib/bootguard")
 REPORT_JSON = REPORT_DIR / "security_report.json"
 REPORT_TXT = REPORT_DIR / "security_report.txt"
 
-REPORT_SCHEMA_VERSION = 1
+REPORT_SCHEMA_VERSION = 2
 
 
 # ---------------------------------------------------------------------------
@@ -69,6 +69,10 @@ def _finding_to_dict(f: Finding) -> dict:
         "evidence": f.evidence,
         "recommendations": f.recommendations,
         "rule_contributions": f.rule_contributions,
+        "ml_status": f.ml_status,
+        "ml_anomaly_score": f.ml_anomaly_score,
+        "rule_score": f.rule_score,
+        "final_score": f.evidence_strength,
     }
 
 
@@ -132,10 +136,12 @@ def build_json_report(
     earliest = min(timestamps).isoformat() if timestamps else None
     latest = max(timestamps).isoformat() if timestamps else None
 
+    ml_available = any(r.context.get("ml_status") == "AVAILABLE" for r in anomaly_results)
     report = {
         "schema_version": REPORT_SCHEMA_VERSION,
+        "phase": "Phase 3",
         "generated_at": now,
-        "report_type": "BootGuard Phase 2 Security Report",
+        "report_type": "BootGuard Phase 3 Security Report",
         "analysis_summary": {
             "analysis_period": {"start": earliest, "end": latest},
             "events_analyzed": total,
@@ -154,6 +160,12 @@ def build_json_report(
             "profile_period": profile.get("analysis_period") if profile else None,
         },
         "context_summary": context_summary,
+        "ml_summary": {
+            "ml_available": ml_available,
+            "model_type": "IsolationForest",
+            "model_status": "AVAILABLE" if ml_available else "UNAVAILABLE",
+            "feature_schema_version": 1,
+        },
         "sequence_findings": sequence_findings,
         "findings": [_finding_to_dict(f) for f in findings],
         "finding_count": len(findings),
@@ -205,6 +217,13 @@ def build_text_report(
     lines.append(f"  Normal            : {summary['normal_count']}")
     lines.append(f"  Suspicious        : {summary['suspicious_count']}")
     lines.append(f"  Anomalous         : {summary['anomalous_count']}")
+    lines.append("")
+    lines.append("  AI/ML ANOMALY ANALYSIS")
+    lines.append(thin)
+    ml = json_report.get("ml_summary", {})
+    lines.append(f"  Model             : {ml.get('model_type')}")
+    lines.append(f"  Model status      : {ml.get('model_status')}")
+    lines.append(f"  Feature schema    : v{ml.get('feature_schema_version')}")
     lines.append("")
     lines.append("  Risk Distribution:")
     for k, v in sorted(summary["risk_distribution"].items()):

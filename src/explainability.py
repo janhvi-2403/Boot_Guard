@@ -102,6 +102,11 @@ class Finding:
     # Sequence information
     sequence_findings: list[dict] = field(default_factory=list)
 
+    # Phase 3 evidence is copied from the corresponding analysis result.
+    ml_status: str = "UNAVAILABLE"
+    ml_anomaly_score: Optional[int] = None
+    rule_score: Optional[int] = None
+
 
 # ---------------------------------------------------------------------------
 # Status descriptions
@@ -769,6 +774,10 @@ def explain_finding(
         rule_contributions=rule_contribution_dicts,
 
         sequence_findings=matching_sequences,
+
+        ml_status=str(anomaly.context.get("ml_status", "UNAVAILABLE")),
+        ml_anomaly_score=anomaly.context.get("ml_anomaly_score"),
+        rule_score=anomaly.context.get("rule_score", anomaly.score),
     )
 
 

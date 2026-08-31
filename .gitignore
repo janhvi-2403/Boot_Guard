@@ -1,4 +1,3 @@
-@"
 __pycache__/
 *.pyc
 *.pyo
@@ -7,4 +6,4 @@ venv/
 .env
 *.log
 *.tmp
-"@ | Set-Content .gitignore
+*.joblib

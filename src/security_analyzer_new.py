@@ -673,6 +673,51 @@ def cmd_profile(
 
 
 # ============================================================================
+# PHASE 3 MODEL COMMANDS
+# ============================================================================
+
+def cmd_train_model(args) -> None:
+    """Train only on the real normalized events selected by ``--log``."""
+    from profile_engine import load_profile
+    from ml_anomaly_detector import MLUnavailableError, train_model
+    events, malformed = load_events(args.log)
+    if malformed:
+        print(f"[WARNING] {malformed} malformed event lines skipped.")
+    try:
+        profile = load_profile()
+    except Exception as exc:
+        print(f"[WARNING] Could not load profile: {exc}")
+        profile = None
+    if not events:
+        raise RuntimeError("No real BootGuard observations are available for ML training.")
+    print("[INFO] Building versioned Phase 3 ML feature matrix...")
+    try:
+        metadata = train_model(events, profile, _load_system_context(events))
+    except MLUnavailableError as exc:
+        raise RuntimeError(f"ML training unavailable: {exc}") from exc
+    print("[OK] Isolation Forest trained from REAL_BOOTGUARD_DATA.")
+    print(f"     Training observations: {metadata['training_event_count']}")
+    print(f"     Feature schema: v{metadata['feature_schema_version']} ({len(metadata['feature_names'])} features)")
+    print(f"     Confidence: {metadata['confidence']} (not an attack probability)")
+
+
+def cmd_model_info(args) -> None:
+    """Show model metadata without reading or altering production evidence."""
+    from ml_anomaly_detector import MLUnavailableError, load_model
+    try:
+        _, metadata = load_model()
+    except MLUnavailableError as exc:
+        print(f"ML status: UNAVAILABLE\nReason: {exc}")
+        return
+    print("ML status: AVAILABLE")
+    print(f"Model: {metadata['model_type']} v{metadata['model_version']}")
+    print(f"Feature schema: v{metadata['feature_schema_version']}")
+    print(f"Training observations: {metadata['training_event_count']}")
+    print(f"Training source: {metadata['training_source']}")
+    print(f"Confidence: {metadata['confidence']}")
+
+
+# ============================================================================
 # ANALYZE
 # ============================================================================
 
@@ -803,6 +848,14 @@ def cmd_analyze(
 
     anomaly_results, sequence_findings = analyze_events(
         events, profile, system_context=system_context
+    )
+
+    from feature_engine import extract_features_with_context
+    from ml_anomaly_detector import combine_rule_and_ml
+    combine_rule_and_ml(
+        anomaly_results,
+        extract_features_with_context(events, system_context=system_context),
+        profile,
     )
 
     # ------------------------------------------------------------------
@@ -1044,6 +1097,14 @@ def cmd_report(
         system_context=system_context,
     )
 
+    from feature_engine import extract_features_with_context
+    from ml_anomaly_detector import combine_rule_and_ml
+    combine_rule_and_ml(
+        anomaly_results,
+        extract_features_with_context(events, system_context=system_context),
+        profile,
+    )
+
     # ------------------------------------------------------------------
     # Build event lookup
     # ------------------------------------------------------------------
@@ -1242,6 +1303,9 @@ def main() -> None:
         ),
     )
 
+    subparsers.add_parser("train-model", help="Phase 3: train Isolation Forest from real observations")
+    subparsers.add_parser("model-info", help="Phase 3: show ML model metadata")
+
     # ------------------------------------------------------------------
     # profile
     # ------------------------------------------------------------------
@@ -1331,6 +1395,8 @@ def main() -> None:
     dispatch = {
         "summary": cmd_summary,
         "build-dataset": cmd_build_dataset,
+        "train-model": cmd_train_model,
+        "model-info": cmd_model_info,
         "profile": cmd_profile,
         "analyze": cmd_analyze,
         "report": cmd_report,
