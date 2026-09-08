@@ -598,6 +598,7 @@ def correlate_event(
     )
 
     package_name = None
+    package_status = system_context.get("package_status", {})
 
     if isinstance(package_owner, dict):
         package_name = package_owner.get(
@@ -670,13 +671,14 @@ def correlate_event(
 
     else:
 
-        classification = "UNEXPECTED"
+        classification = "UNEXPLAINED"
 
         confidence = "MEDIUM"
 
         reason = (
-            "A boot-chain change was detected without "
-            "corresponding package-manager or kernel activity."
+            "A boot-chain change was detected without meaningful "
+            "corresponding package-manager or kernel activity. This is "
+            "unexplained evidence, not a malware verdict."
         )
 
     # ------------------------------------------------------------------
@@ -740,6 +742,8 @@ def correlate_event(
             ),
 
             "package_name": package_name,
+            "package_version": package_status.get("version") if isinstance(package_status, dict) else None,
+            "package_install_status": package_status.get("status") if isinstance(package_status, dict) else None,
 
             "relationship_reason": (
                 package_relationship[

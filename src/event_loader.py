@@ -33,6 +33,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
+from storage import EVENT_LOG
 
 
 logger = logging.getLogger("bootguard.event_loader")
@@ -41,8 +42,6 @@ logger = logging.getLogger("bootguard.event_loader")
 # ---------------------------------------------------------------------------
 # Configuration
 # ---------------------------------------------------------------------------
-
-EVENT_LOG = Path("/var/log/bootguard/events.jsonl")
 
 SUPPORTED_SCHEMA_VERSIONS = {1, 2}
 

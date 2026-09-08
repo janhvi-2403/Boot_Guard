@@ -62,6 +62,7 @@ from feature_engine import (
     BURST_WINDOW_SECONDS,
     compute_aggregate,
 )
+from storage import PROFILE_FILE
 
 # Phase 2 system-context collector
 try:
@@ -77,7 +78,6 @@ logger = logging.getLogger("bootguard.profile_engine")
 # Constants
 # ---------------------------------------------------------------------------
 
-PROFILE_FILE = Path("/var/lib/bootguard/behavior_profile.json")
 
 # Phase 2 profile schema
 PROFILE_SCHEMA_VERSION = 2

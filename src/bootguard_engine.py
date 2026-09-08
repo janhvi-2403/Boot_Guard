@@ -69,6 +69,7 @@ from report_generator import (
     REPORT_TXT,
     generate_reports,
 )
+from storage import PROFILE_FILE
 
 logger = logging.getLogger("bootguard.engine")
 
@@ -78,7 +79,6 @@ logger = logging.getLogger("bootguard.engine")
 # ---------------------------------------------------------------------------
 
 EVENT_LOG = Path("/var/log/bootguard/events.jsonl")
-PROFILE_FILE = Path("/var/lib/bootguard/behavioral_profile.json")
 
 
 # ---------------------------------------------------------------------------

@@ -43,6 +43,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from risk_engine_new import calculate_risk
+from alerts import emit_alert
+from storage import BASELINE_FILE, EVENT_LOG
 
 
 # ---------------------------------------------------------------------------
@@ -50,9 +52,6 @@ from risk_engine_new import calculate_risk
 # ---------------------------------------------------------------------------
 
 BOOT_DIR = Path("/boot")
-BASELINE_FILE = Path("/var/lib/bootguard/boot_baseline.json")
-EVENT_LOG = Path("/var/log/bootguard/events.jsonl")
-
 SCHEMA_VERSION = 2
 
 # ---------------------------------------------------------------------------
@@ -184,6 +183,8 @@ def load_baseline() -> dict:
         )
 
     schema_ver = baseline.get("schema_version", 1)
+    if schema_ver not in {2, 3}:
+        raise ValueError(f"Unsupported baseline schema version: {schema_ver}. Regenerate the baseline.")
     logger.info(
         "Baseline loaded: schema_version=%s, %d protected files, hostname=%s",
         schema_ver,
@@ -462,6 +463,7 @@ def log_security_event(
         with EVENT_LOG.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(event) + "\n")
             fh.flush()
+        emit_alert(event)
     except PermissionError as exc:
         print(
             f"[SECURITY WARNING] Cannot write event log {EVENT_LOG}: {exc}",

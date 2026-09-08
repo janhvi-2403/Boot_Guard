@@ -717,6 +717,47 @@ def cmd_model_info(args) -> None:
     print(f"Confidence: {metadata['confidence']}")
 
 
+def _phase3_results(args):
+    """Shared read-only analysis for timeline and trust commands."""
+    from anomaly_detector import analyze_events
+    from feature_engine import extract_features_with_context
+    from ml_anomaly_detector import combine_rule_and_ml
+    from profile_engine import load_profile
+    events, _ = load_events(args.log)
+    try: profile = load_profile()
+    except Exception: profile = None
+    context = _load_system_context(events) if events else None
+    results, _ = analyze_events(events, profile, system_context=context)
+    combine_rule_and_ml(results, extract_features_with_context(events, system_context=context), profile)
+    return events, results
+
+
+def cmd_capabilities(args) -> None:
+    from capabilities import collect_capabilities
+    import json
+    print(json.dumps(collect_capabilities(), indent=2))
+
+
+def cmd_timeline(args) -> None:
+    from timeline_engine import build_timeline, save_timeline
+    events, results = _phase3_results(args)
+    path = save_timeline(build_timeline(events, results))
+    print(f"Timeline written: {path}")
+
+
+def cmd_trust(args) -> None:
+    from capabilities import collect_capabilities
+    from trust_score import calculate_trust_score
+    try:
+        from bootguard_monitor_new import load_baseline, verify_baseline_self_hash
+        baseline_healthy = verify_baseline_self_hash(load_baseline())
+    except Exception:
+        baseline_healthy = False
+    _, results = _phase3_results(args)
+    import json
+    print(json.dumps(calculate_trust_score(results, baseline_healthy, collect_capabilities()), indent=2))
+
+
 # ============================================================================
 # ANALYZE
 # ============================================================================
@@ -1305,6 +1346,9 @@ def main() -> None:
 
     subparsers.add_parser("train-model", help="Phase 3: train Isolation Forest from real observations")
     subparsers.add_parser("model-info", help="Phase 3: show ML model metadata")
+    subparsers.add_parser("capabilities", help="Show detected Secure Boot, TPM, IMA, and OS capabilities")
+    subparsers.add_parser("timeline", help="Build a machine-readable security timeline")
+    subparsers.add_parser("trust", help="Show deterministic Boot Trust Score")
 
     # ------------------------------------------------------------------
     # profile
@@ -1397,6 +1441,9 @@ def main() -> None:
         "build-dataset": cmd_build_dataset,
         "train-model": cmd_train_model,
         "model-info": cmd_model_info,
+        "capabilities": cmd_capabilities,
+        "timeline": cmd_timeline,
+        "trust": cmd_trust,
         "profile": cmd_profile,
         "analyze": cmd_analyze,
         "report": cmd_report,

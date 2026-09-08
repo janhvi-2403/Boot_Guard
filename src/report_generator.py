@@ -37,12 +37,13 @@ from typing import Optional
 from anomaly_detector import AnomalyResult
 from event_loader import SecurityEvent
 from explainability import Finding
+from storage import REPORT_FILE, REPORT_TEXT_FILE, REPORTS_DIR
 
 logger = logging.getLogger("bootguard.report_generator")
 
-REPORT_DIR = Path("/var/lib/bootguard")
-REPORT_JSON = REPORT_DIR / "security_report.json"
-REPORT_TXT = REPORT_DIR / "security_report.txt"
+REPORT_DIR = REPORTS_DIR
+REPORT_JSON = REPORT_FILE
+REPORT_TXT = REPORT_TEXT_FILE
 
 REPORT_SCHEMA_VERSION = 2
 

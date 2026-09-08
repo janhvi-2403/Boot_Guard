@@ -23,6 +23,7 @@ Limitations (documented):
 """
 
 import hashlib
+import argparse
 import json
 import logging
 import os
@@ -30,17 +31,14 @@ import sys
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
+from storage import BASELINE_DIR, BASELINE_FILE, LOG_DIR
 
 # ---------------------------------------------------------------------------
 # Paths
 # ---------------------------------------------------------------------------
 
 BOOT_DIR = Path("/boot")
-BASELINE_DIR = Path("/var/lib/bootguard")
-BASELINE_FILE = BASELINE_DIR / "boot_baseline.json"
-LOG_DIR = Path("/var/log/bootguard")
-
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 # ---------------------------------------------------------------------------
 # Protected file patterns (relative to BOOT_DIR)
@@ -240,11 +238,46 @@ def compute_self_hash(baseline: dict) -> str:
     return sha256_string(serialized)
 
 
+def migrate_legacy_baseline(source: Path, dest: Path = BASELINE_FILE) -> Path:
+    """Explicitly migrate the retired flat baseline format.
+
+    Migration is intentionally opt-in: records without sufficient hash data are
+    rejected, and administrators can instead regenerate from a known-good boot
+    state.  Migrated metadata is marked as legacy rather than invented.
+    """
+    with source.open(encoding="utf-8") as handle:
+        legacy = json.load(handle)
+    if not isinstance(legacy, dict) or "files" in legacy:
+        raise ValueError("Expected the retired flat baseline format (path keys, no 'files' key).")
+    records = {}
+    for path, record in legacy.items():
+        if not isinstance(path, str) or not path.startswith("/boot/") or not isinstance(record, dict) or not record.get("sha256"):
+            raise ValueError(f"Legacy record cannot be safely migrated: {path!r}")
+        records[path] = {"path": path, "sha256": record["sha256"], "size": record.get("size"),
+                         "mode": None, "uid": None, "gid": None, "mtime": None,
+                         "is_symlink": False, "status": "MIGRATED_LEGACY"}
+    baseline = {"schema_version": SCHEMA_VERSION, "artifact_type": "bootguard_baseline",
+                "format_version": 1, "created_at": datetime.now(timezone.utc).isoformat(),
+                "hostname": os.uname().nodename, "kernel": os.uname().release, "files": records,
+                "migration": {"source": str(source), "metadata": "legacy metadata was unavailable"},
+                "baseline_integrity_sha256": ""}
+    baseline["baseline_integrity_sha256"] = compute_self_hash(baseline)
+    write_baseline_atomic(baseline, dest)
+    return dest
+
+
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Create or explicitly migrate a BootGuard baseline.")
+    parser.add_argument("--migrate-legacy", type=Path, metavar="PATH", help="Explicitly migrate a retired flat baseline")
+    args = parser.parse_args()
+    if args.migrate_legacy:
+        target = migrate_legacy_baseline(args.migrate_legacy)
+        print(f"Migrated legacy baseline to {target}. Regenerate from a known-good state when possible.")
+        return
     files = discover_boot_files()
 
     if not files:
@@ -271,7 +304,8 @@ def main() -> None:
 
     baseline: dict = {
         "schema_version": SCHEMA_VERSION,
-        "format_version": 1,  # kept for backwards compat check
+        "artifact_type": "bootguard_baseline",
+        "format_version": 1,
         "created_at": datetime.now(timezone.utc).isoformat(),
         "hostname": os.uname().nodename,
         "kernel": os.uname().release,

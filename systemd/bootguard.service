@@ -1,0 +1,24 @@
+[Unit]
+Description=BootGuard real-time boot integrity monitor
+After=local-fs.target
+
+[Service]
+Type=simple
+User=root
+Group=root
+WorkingDirectory=/opt/bootguard
+# Deploy the project to /opt/bootguard before enabling this unit (for example,
+# synchronize /media/sf_BOSS-BootGuard/ to /opt/bootguard on the BOSS VM).
+ExecStart=/usr/bin/python3 /opt/bootguard/src/bootguard_monitor_new.py
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=full
+ReadWritePaths=/var/log/bootguard /var/lib/bootguard /boot
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

@@ -7,3 +7,30 @@ venv/
 *.log
 *.tmp
 *.joblib
+
+# Dependencies
+node_modules/
+
+
+# Python generated files
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# Generated reports/logs
+reports/
+*.log
+
+# Frontend build output
+dashboard/dist/
+
+
+# Editor settings
+.vscode/
+

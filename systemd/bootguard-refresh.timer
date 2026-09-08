@@ -1,0 +1,10 @@
+[Unit]
+Description=Periodic BootGuard artifact refresh safety net
+
+[Timer]
+OnBootSec=30s
+OnUnitActiveSec=30s
+Unit=bootguard-refresh.service
+
+[Install]
+WantedBy=timers.target

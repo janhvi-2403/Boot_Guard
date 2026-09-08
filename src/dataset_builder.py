@@ -43,6 +43,7 @@ from feature_engine import (
     extract_features_with_context,
 )
 from system_context import collect_contexts
+from storage import EVENTS_DIR
 
 
 logger = logging.getLogger("bootguard.dataset_builder")
@@ -52,7 +53,7 @@ logger = logging.getLogger("bootguard.dataset_builder")
 # Configuration
 # ============================================================================
 
-DEFAULT_OUT_DIR = Path("/var/lib/bootguard")
+DEFAULT_OUT_DIR = EVENTS_DIR
 
 
 # ============================================================================

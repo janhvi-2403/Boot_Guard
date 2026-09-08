@@ -726,6 +726,30 @@ def score_event(
     protected = is_protected(path)
 
     # ------------------------------------------------------------------
+    # R0: Untracked artifact in the monitored boot area
+    # ------------------------------------------------------------------
+    # The deterministic integrity engine has already established that an
+    # artifact is outside the trusted baseline.  This is investigation
+    # evidence, not an assertion that the file is malicious.  Give it the
+    # documented minimum suspicious score so the final classification cannot
+    # contradict its MEDIUM deterministic risk.  Additional behaviour/ML
+    # evidence may still raise it to ANOMALOUS.
+    if status == "UNTRACKED":
+        contribution = SUSPICIOUS_THRESHOLD
+        rules.append(
+            RuleContribution(
+                "R0",
+                "Untracked boot artifact",
+                contribution,
+                (
+                    f"Boot artifact '{path}' is not present in the trusted "
+                    "baseline and requires investigation."
+                ),
+            )
+        )
+        score += contribution
+
+    # ------------------------------------------------------------------
     # R1: Protected file modified
     # ------------------------------------------------------------------
 

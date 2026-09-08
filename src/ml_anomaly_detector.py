@@ -20,12 +20,12 @@ from sklearn.ensemble import IsolationForest
 
 from event_loader import SecurityEvent
 from feature_engine import EventFeatures, extract_features_with_context
+from storage import MODEL_METADATA_FILE, MODEL_PATH, MODELS_DIR
 
 ML_FEATURE_SCHEMA_VERSION = 1
 MODEL_VERSION = 1
-MODEL_DIR = Path("/var/lib/bootguard")
-MODEL_PATH = MODEL_DIR / "bootguard_anomaly_model.joblib"
-METADATA_PATH = MODEL_DIR / "ml_model_metadata.json"
+MODEL_DIR = MODELS_DIR
+METADATA_PATH = MODEL_METADATA_FILE
 MIN_TRAINING_OBSERVATIONS = 10
 
 FEATURE_NAMES = (
@@ -91,7 +91,7 @@ def feature_vector(feature: EventFeatures, profile: Optional[dict] = None) -> li
         float(feature.journal_package_activity or feature.journal_boot_activity or feature.journal_kernel_activity),
         float(feature.current_boot_session), float(feature.kernel_package_activity),
         float(feature.correlation_classification == "EXPECTED"),
-        float(feature.correlation_classification == "UNEXPECTED"),
+        float(feature.correlation_classification in {"UNEXPECTED", "UNEXPLAINED"}),
         float(feature.suspicious_activity_score),
     ]
 

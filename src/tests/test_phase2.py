@@ -489,11 +489,13 @@ class TestAnomalyDetector(unittest.TestCase):
         self.assertEqual(results[0].classification, "NORMAL")
         self.assertLess(results[0].score, SUSPICIOUS_THRESHOLD)
 
-    def test_untracked_file_is_suspicious_or_normal(self):
-        """UNTRACKED file on non-protected path is below ANOMALOUS."""
+    def test_untracked_file_is_suspicious_not_normal(self):
+        """MEDIUM deterministic UNTRACKED evidence cannot be classified NORMAL."""
         from anomaly_detector import ANOMALOUS_THRESHOLD, analyze_events
         events = [make_event(path="/boot/somefile", status="UNTRACKED", risk="MEDIUM")]
         results, _ = analyze_events(events, profile=None)
+        self.assertEqual(results[0].classification, "SUSPICIOUS")
+        self.assertGreaterEqual(results[0].score, 25)
         self.assertLess(results[0].score, ANOMALOUS_THRESHOLD)
 
     def test_missing_kernel_is_anomalous(self):
