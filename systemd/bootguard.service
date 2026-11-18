@@ -1,24 +1,23 @@
 [Unit]
-Description=BootGuard real-time boot integrity monitor
-After=local-fs.target
+Description=BootGuard Linux Boot & Runtime Integrity Monitor
+Documentation=https://github.com/janhvi-2403/Boot_Guard
+After=network.target local-fs.target
 
 [Service]
-Type=simple
+Type=oneshot
+Environment=PYTHONPATH=/opt/bootguard
+WorkingDirectory=/opt/bootguard
+ExecStart=/usr/bin/python3 -m src.cli scan --baseline /var/lib/bootguard/baseline.json --key /var/lib/bootguard/keys/baseline.key --db /var/lib/bootguard/bootguard.db
 User=root
 Group=root
-WorkingDirectory=/opt/bootguard
-# Deploy the project to /opt/bootguard before enabling this unit (for example,
-# synchronize /media/sf_BOSS-BootGuard/ to /opt/bootguard on the BOSS VM).
-ExecStart=/usr/bin/python3 /opt/bootguard/src/bootguard_monitor_new.py
-Restart=on-failure
-RestartSec=5
+
+# Hardening directives
+ProtectSystem=strict
+ReadWritePaths=/var/lib/bootguard /var/log/bootguard
+ReadOnlyPaths=/boot
+ProtectHome=true
 NoNewPrivileges=true
 PrivateTmp=true
-ProtectHome=true
-ProtectSystem=full
-ReadWritePaths=/var/log/bootguard /var/lib/bootguard /boot
-StandardOutput=journal
-StandardError=journal
 
 [Install]
 WantedBy=multi-user.target

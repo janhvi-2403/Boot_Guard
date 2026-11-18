@@ -1,0 +1,12 @@
+[Unit]
+Description=Periodic BootGuard Integrity Scan Timer
+Documentation=https://github.com/janhvi-2403/Boot_Guard
+
+[Timer]
+Unit=bootguard.service
+OnBootSec=1min
+OnUnitActiveSec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

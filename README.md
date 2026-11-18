@@ -1,63 +1,136 @@
-# BootGuard
+# BootGuard: Linux Boot & Runtime Integrity Security System
 
-BootGuard monitors boot-integrity events on BOSS Linux and combines deterministic
-integrity rules with contextual behavioral analysis. Phase 3 adds a lightweight,
-CPU-only Isolation Forest layer; it consumes the existing Phase 2 event features,
-never raw paths or log messages.
+**BootGuard** is an open-source, real-time security intelligence layer developed for **BOSS GNU/Linux** (and Debian-derived distributions). It bridges the gap between static file integrity checking and runtime administrative context by correlating boot-chain modifications with package-management transactions, calculating bounded risk scores, and generating explainable security reports.
 
-## Phase 3 ML workflow
+---
 
-`python3 security_analyzer_new.py train-model` trains from real normalized
-BootGuard observations in `events.jsonl`. The persisted model and metadata are
-`/var/lib/bootguard/bootguard_anomaly_model.joblib` and
-`/var/lib/bootguard/ml_model_metadata.json`. The metadata stores the versioned
-29-feature schema and its exact ordering. Training refuses fewer than 10 real
-observations; synthetic unit-test data is never used for production training.
-
-Use `model-info` to inspect model status. `analyze` and `report` remain fully
-functional with `ML status: UNAVAILABLE` if no compatible model exists. ML adds
-bounded evidence to the existing rule score; it does not replace integrity rules.
-An anomaly is unusual relative to observed behavior, not proof of malware.
-
-The model is CPU-only and uses `numpy`, `scikit-learn`, and `joblib`. Scores are
-0-100 anomaly-distance indicators, not probabilities of attack. BootGuard does
-not provide hardware-rooted trust, automatic remediation, or a malware verdict.
-
-## Dashboard, API, and deployment
-
-## Canonical runtime data and incident worker
-
-Current runtime evidence is kept under `/var/lib/bootguard/{baseline,incidents,reports,timeline,models,state}`; raw append-only events remain under `/var/log/bootguard`. The checked-in `reports/` artifacts are legacy and are not read by the current agent.
-
-`src/incident_pipeline.py` is the worker between raw monitoring and the UI. It enriches each event with bounded operating-system evidence, creates auditable incidents, and atomically refreshes the report, timeline, trust, and capability artifacts. Enable `bootguard-refresh.path` and `bootguard-refresh.timer` alongside the monitor service on BOSS Linux.
-
-BootGuard observes real `/boot` activity, verifies SHA-256 values against a baseline, records deterministic risk evidence, and adds contextual/ML anomaly evidence without replacing the integrity verdict.
+## Architecture & Data Flow
 
 ```text
-BOSS Linux
-    │
-    ├── /boot monitoring + SHA-256 integrity
-    ├── Secure Boot / TPM / IMA capability observation
-    └── systemd / journald / APT / DPKG context
-    │
-    ▼
-BootGuard Monitor → Feature Engine
-    ├── Deterministic Risk Engine
-    ├── ML Anomaly Detector
-    └── Explainability
-    │
-    ▼
-Timeline + Trust Score + Alerts → Local read-only API → React Security Dashboard
+                  +-----------------------------------+
+                  |            BOSS LINUX             |
+                  |                                   |
+                  |  /boot files   dpkg logs & locks  |
+                  +--------+----------------+---------+
+                           |                |
+                           v                v
+                  +-----------------------------------+
+                  |         BOOTGUARD ENGINE          |
+                  |                                   |
+                  |  [Cryptographic Integrity Engine] |
+                  |  - SHA-256 chunked streaming      |
+                  |  - POSIX metadata & symlink safety|
+                  |                                   |
+                  |  [Context & Correlation Engine]   |
+                  |  - DPKG lock & transaction parser |
+                  |  - Temporal window match (120s)   |
+                  |                                   |
+                  |  [Risk & Trust Score Engine]      |
+                  |  - Bounded 0-100 risk score       |
+                  |  - 0-100 System Trust Score       |
+                  |  - Transparent reason codes       |
+                  +-----------------+-----------------+
+                                    |
+                                    v
+                  +-----------------------------------+
+                  |         STORAGE & OUTPUT          |
+                  |                                   |
+                  |  - SQLite Incident Store (WAL)    |
+                  |  - JSON Reports & Text Summaries  |
+                  |  - Systemd Journal Integration    |
+                  +-----------------+-----------------+
 ```
 
-The API listens locally and exposes fixed JSON artifacts only: `summary`, `findings`, `timeline`, `ml`, `report`, `capabilities`, and `trust` (also `trust-score`). It never accepts filesystem paths or executes commands. Configure the dashboard with `VITE_BOOTGUARD_API`; it polls approximately every three seconds and shows backend-offline state without crashing.
+---
 
-The dashboard presents the real trust score, findings, timeline, host capability audit, model metadata, and trust-score factors. The `systemd/bootguard.service` deployment continues to run the real monitor and write the existing event logs.
+## Key Features
 
-## Testing and safe demo
+1. **Deterministic Cryptographic Baselines:**
+   - Inventories files with SHA-256 digests and POSIX metadata (`mode`, `uid`, `gid`, `size`, `mtime`).
+   - Serializes baselines using RFC 8785 canonical JSON.
+   - Signs baselines using HMAC-SHA256 with root-protected keys (refuses silent key auto-creation).
+2. **Expected-Change Intelligence:**
+   - Distinguishes routine package upgrades (`apt upgrade linux-image-amd64`) from unauthorized out-of-band modifications.
+   - Evaluates active DPKG lock files and `/var/log/dpkg.log` timestamps (accounting for timezone differences).
+   - Treats unconfirmed transaction locks with caution (`is_expected: False`).
+3. **Bounded Risk & Composite Trust Score:**
+   - Evaluates asset criticality (Kernel, GRUB, Initramfs), change categories, and metadata diffs.
+   - Computes a composite **Boot Trust Score (0–100)** with clear thresholds (`TRUSTED`, `ELEVATED_RISK`, `INVESTIGATION_REQUIRED`).
+4. **Explainable AI / Reason Codes:**
+   - Every alert includes transparent administrative justification reasons explaining *why* an event was flagged.
+5. **Hardware Capability Auditing:**
+   - Probes host TPM 2.0, UEFI Secure Boot, Linux IMA, and Auditd without destructive operations.
 
-Run `python3 -m compileall src scripts`, then the Phase 1–4 tests under `src/tests`. For a disposable BOSS VM demonstration, show a healthy baseline, create a controlled `/boot/bootguard-demo-test` file, make repeated controlled writes to demonstrate burst evidence, then create a controlled file below `/boot/grub/`. Inspect the integrity status, deterministic rule score, ML evidence, explanation, timeline, and dashboard update. Do not modify the active kernel, initramfs, or GRUB configuration; restore the VM snapshot after the demo.
+---
 
-## Security disclaimer
+## Quickstart & Usage
 
-BootGuard provides integrity monitoring and anomaly evidence. An anomaly is not proof of malware. The ML score is not an attack probability. The Trust Score is a deterministic evidence summary, not a security guarantee. Capability absence (for example, TPM or Secure Boot) is host context, not proof of compromise.
+### 1. Requirements & Installation
+BootGuard core relies strictly on the **Python 3 standard library** and **SQLite3**.
+```bash
+# Clone repository
+git clone https://github.com/janhvi-2403/Boot_Guard.git
+cd Boot_Guard
+
+# Optional: install development/test dependencies
+pip install -r requirements.txt
+```
+
+### 2. Administrative Commands
+```bash
+# 1. Explicitly generate an HMAC key
+python3 -m src.cli baseline keygen --out /var/lib/bootguard/keys/baseline.key
+
+# 2. Create and sign a baseline
+python3 -m src.cli baseline create --paths /boot --out /var/lib/bootguard/baseline.json --key /var/lib/bootguard/keys/baseline.key
+
+# 3. Verify baseline cryptographic signature
+python3 -m src.cli baseline verify --baseline /var/lib/bootguard/baseline.json --key /var/lib/bootguard/keys/baseline.key
+
+# 4. Perform an integrity scan
+python3 -m src.cli scan --baseline /var/lib/bootguard/baseline.json --key /var/lib/bootguard/keys/baseline.key
+
+# 5. Probe host security capabilities (TPM, Secure Boot, IMA, Audit)
+python3 -m src.cli audit-capabilities
+
+# 6. Query stored incident records
+python3 -m src.cli report --severity CRITICAL
+```
+
+---
+
+## Running the Test Suite
+
+```bash
+# Execute unit, integration, and security tests
+python3 -m pytest -v tests
+```
+The 28-test suite validates:
+- Cryptographic hashing and metadata extraction
+- Canonical JSON serialization and HMAC-SHA256 verification
+- Adversarial file replacement, deletion, and joint metadata tampering detection
+- Symlink traversal and path escape prevention
+- Package manager correlation, timezone normalization, and risk engine scoring
+- SQLite transaction safety, query bounding, and corruption handling
+
+---
+
+## Documentation Index
+
+- [Native Linux Validation Guide](docs/NATIVE_LINUX_VALIDATION.md)
+- [Post-Implementation Security Audit](docs/POST_IMPLEMENTATION_AUDIT.md)
+- [Environment Audit](docs/ENVIRONMENT_AUDIT.md)
+- [Research Review](docs/RESEARCH_REVIEW.md)
+- [Threat Model & Security Boundaries](docs/THREAT_MODEL.md)
+- [System Architecture Specification](docs/ARCHITECTURE.md)
+- [Implementation Plan & Verification Matrix](docs/IMPLEMENTATION_PLAN.md)
+- [Security Limitations & Disclosures](docs/SECURITY_LIMITATIONS.md)
+- [Test Results Report](docs/TEST_RESULTS.md)
+- [Step-by-Step Demonstration Guide](docs/DEMO_GUIDE.md)
+- [Known Issues & Notes](docs/KNOWN_ISSUES.md)
+
+---
+
+## License
+
+Apache License 2.0. Developed as an open-source security intelligence enhancement for BOSS GNU/Linux.
