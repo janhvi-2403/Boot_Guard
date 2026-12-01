@@ -38,11 +38,7 @@
 - **Connection String:** `ssh -p 2222 janhvi@127.0.0.1`
 - **Authentication Result:** `Permission denied (publickey,password)`
 - **Key Status:**
-  - An ed25519 key pair has been generated at `C:\Users\91749\.ssh\id_ed25519`
-  - Public Key:
-    ```
-    ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOWkh1FIWwwzoNFQKSjR93cprjTG26qaZITv0wmdigjJ 91749@Janhavi_2023
-    ```
+  - An ed25519 key pair has been generated on the host (`~/.ssh/id_ed25519`)
   - The public key is pending authorization inside the guest's `~/.ssh/authorized_keys`.
 
 ---
