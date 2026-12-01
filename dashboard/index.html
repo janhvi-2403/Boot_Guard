@@ -342,6 +342,10 @@
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
         Security Findings & Explainability
       </button>
+      <button onclick="switchTab('custom')" id="tab-custom" class="tab-btn py-3.5 px-4 text-slate-500 hover:text-slate-800 flex items-center gap-2">
+        <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+        Interactive Attack Playground & Math Trace
+      </button>
       <button onclick="switchTab('timeline')" id="tab-timeline" class="tab-btn py-3.5 px-4 text-slate-500 hover:text-slate-800 flex items-center gap-2">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
         Event Timeline (DPKG Correlation)
@@ -360,6 +364,95 @@
     <div id="content-findings" class="tab-content p-6">
       <div id="findings-container" class="space-y-4">
         <!-- Dynamically rendered findings -->
+      </div>
+    </div>
+
+    <!-- Tab: Interactive Custom Playground & Formula Calculator -->
+    <div id="content-custom" class="tab-content p-6 hidden">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- Playground Controls (5 cols) -->
+        <div class="lg:col-span-5 bg-slate-50 p-5 rounded-xl border border-slate-200 space-y-4">
+          <div class="border-b border-slate-200 pb-3">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-800 flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-indigo-600"></span> Custom Attack & Telemetry Injector
+            </h4>
+            <p class="text-[11px] text-slate-500 mt-1">Configure arbitrary filesystem changes and context to test mathematical calculations live.</p>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Target Boot Asset</label>
+            <select id="custom-target-file" class="w-full text-xs font-mono bg-white border border-slate-300 rounded-lg p-2.5">
+              <option value="vmlinuz-6.1.0-51-amd64">/boot/vmlinuz-6.1.0-51-amd64 (Kernel Binary, Base: 40)</option>
+              <option value="grub/grub.cfg">/boot/grub/grub.cfg (Bootloader Config, Base: 35)</option>
+              <option value="initrd.img-6.1.0-51-amd64">/boot/initrd.img-6.1.0-51-amd64 (Initramfs, Base: 30)</option>
+              <option value="System.map-6.1.0-51-amd64">/boot/System.map-6.1.0-51-amd64 (Symbol Map, Base: 20)</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Action Type</label>
+            <select id="custom-action" class="w-full text-xs bg-white border border-slate-300 rounded-lg p-2.5">
+              <option value="MODIFY">MODIFY Content (Hash Mismatch Penalty: +30)</option>
+              <option value="DELETE">DELETE Asset (Missing Asset Penalty: +35)</option>
+              <option value="PERMISSION_TAMPER">PERMISSION TAMPER (Change to 0777, Penalty: +15)</option>
+              <option value="CREATE">CREATE Rogue File (Untracked Binary Penalty: +25)</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Payload Content / Payload String</label>
+            <textarea id="custom-payload" rows="2" class="w-full text-xs font-mono bg-white border border-slate-300 rounded-lg p-2" placeholder="Custom injected shellcode or payload">MALICIOUS_ROOTKIT_EXECUTION_HOOK</textarea>
+          </div>
+
+          <div class="space-y-2 pt-2 border-t border-slate-200">
+            <span class="block text-[11px] font-bold text-slate-700 uppercase">Contextual Correlator Signals</span>
+            
+            <label class="flex items-center gap-2 text-xs text-slate-700">
+              <input type="checkbox" id="custom-simulate-dpkg" class="rounded text-blue-600">
+              <span>Simulate Genuine DPKG Transaction in Log (-50 Discount)</span>
+            </label>
+
+            <div class="flex items-center gap-2 pl-5 text-xs text-slate-500">
+              <span>Time Delta:</span>
+              <input type="number" id="custom-dpkg-delta" value="25" class="w-16 text-xs p-1 bg-white border border-slate-300 rounded text-center">
+              <span>seconds (Window: 120s)</span>
+            </div>
+
+            <label class="flex items-center gap-2 text-xs text-slate-700">
+              <input type="checkbox" id="custom-simulate-lock" class="rounded text-blue-600">
+              <span>Hold Active /var/lib/dpkg/lock-frontend (+10 Unconfirmed Lock)</span>
+            </label>
+          </div>
+
+          <button onclick="executeCustomPlaygroundAction()" class="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-md text-xs flex items-center justify-center gap-2">
+            <span>Execute Action & Run Full Verification Pipeline</span>
+          </button>
+        </div>
+
+        <!-- Math Trace & Calculation Inspector (7 cols) -->
+        <div class="lg:col-span-7 space-y-4">
+          <div class="bg-white p-5 rounded-xl border border-slate-200 card-shadow">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3 flex items-center justify-between">
+              <span>Mathematical Scoring Breakdown & Explainability Formula</span>
+              <span class="text-[10px] text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 font-mono">100% Deterministic</span>
+            </h4>
+            <div id="custom-math-trace-container" class="space-y-3 font-mono text-xs">
+              <div class="p-4 bg-slate-50 rounded-lg border border-slate-200 text-slate-600">
+                Execute an action from the playground on the left to see the step-by-step mathematical score accumulation, Isolation Forest decision function values, and sequence findings.
+              </div>
+            </div>
+          </div>
+
+          <!-- Sequence Detector & AI Details Card -->
+          <div class="bg-white p-5 rounded-xl border border-slate-200 card-shadow">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Isolation Forest & Sequence Engine Output</h4>
+            <div id="custom-ai-ml-container" class="text-xs space-y-2">
+              <p class="text-slate-500">Isolation Forest 29-dimensional vector inference and temporal pattern analysis will display here after execution.</p>
+            </div>
+          </div>
+        </div>
+
       </div>
     </div>
 
@@ -667,6 +760,111 @@
         log: "[*] Integrity scan detected 2 modified boot files.\n[+] DPKG Correlation: EXPECTED_UPDATE (linux-image-6.1.0-51-amd64, delta: 32s)\n[+] Contextual risk discount applied.\n[+] Local AI Model: 18.4% anomaly prob (BENIGN_UPDATE)\n===========================================================\nSYSTEM BOOT TRUST SCORE: [##########] 96/100\nOVERALL STATUS:          TRUSTED\n==========================================================="
       }
     };
+
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.remove('text-blue-700', 'border-b-2', 'border-blue-600');
+        btn.classList.add('text-slate-500');
+      });
+      document.querySelectorAll('.tab-content').forEach(content => {
+        content.classList.add('hidden');
+      });
+
+      const selectedBtn = document.getElementById(`tab-${tabId}`);
+      const selectedContent = document.getElementById(`content-${tabId}`);
+      if (selectedBtn && selectedContent) {
+        selectedBtn.classList.remove('text-slate-500');
+        selectedBtn.classList.add('text-blue-700', 'border-b-2', 'border-blue-600');
+        selectedContent.classList.remove('hidden');
+      }
+    }
+
+    async function executeCustomPlaygroundAction() {
+      const target = document.getElementById('custom-target-file').value;
+      const action = document.getElementById('custom-action').value;
+      const content = document.getElementById('custom-payload').value;
+      const simDpkg = document.getElementById('custom-simulate-dpkg').checked;
+      const dpkgDelta = parseFloat(document.getElementById('custom-dpkg-delta').value || '25');
+      const simLock = document.getElementById('custom-simulate-lock').checked;
+
+      const payload = {
+        target_file: target,
+        action: action,
+        content: content,
+        simulate_dpkg: simDpkg,
+        dpkg_delta_seconds: dpkgDelta,
+        simulate_lock: simLock
+      };
+
+      try {
+        const res = await fetch('/api/custom-action', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+          const data = await res.json();
+          renderBackendResults(data);
+          renderCustomMathTrace(data);
+        }
+      } catch (e) {
+        alert("Failed to connect to backend: " + e);
+      }
+    }
+
+    function renderCustomMathTrace(data) {
+      const container = document.getElementById('custom-math-trace-container');
+      const aiContainer = document.getElementById('custom-ai-ml-container');
+      container.innerHTML = '';
+
+      const traces = data.math_trace || [];
+      if (traces.length === 0) {
+        container.innerHTML = `<div class="p-3 bg-emerald-50 text-emerald-800 rounded border border-emerald-200">No compromised assets detected. Trust Score = 100/100 (Clean).</div>`;
+      } else {
+        traces.forEach(t => {
+          container.innerHTML += `
+            <div class="p-3 bg-slate-900 text-slate-100 rounded-lg space-y-1.5 border border-slate-700">
+              <div class="text-blue-400 font-bold text-xs flex justify-between">
+                <span>Asset: ${t.file}</span>
+                <span class="${t.final_score >= 75 ? 'text-red-400' : (t.final_score >= 50 ? 'text-amber-400' : 'text-emerald-400')}">Risk: ${t.final_score}/100 [${t.severity}]</span>
+              </div>
+              <div class="text-[11px] text-slate-300">
+                Formula: <span class="text-yellow-300">${t.formula}</span>
+              </div>
+              <div class="text-[10px] text-slate-400 grid grid-cols-3 gap-2 pt-1 border-t border-slate-800">
+                <span>Base Weight: <strong>+${t.asset_base}</strong></span>
+                <span>Category Penalty: <strong>+${t.category_penalty}</strong></span>
+                <span>Context Adjustment: <strong>${t.correlation_adjustment > 0 ? '+' : ''}${t.correlation_adjustment}</strong></span>
+              </div>
+            </div>
+          `;
+        });
+      }
+
+      // Render Sequence & AI details
+      aiContainer.innerHTML = '';
+      const seq = data.sequence_findings || [];
+      if (seq.length > 0) {
+        seq.forEach(s => {
+          aiContainer.innerHTML += `
+            <div class="p-2.5 bg-red-50 text-red-800 rounded-lg border border-red-200">
+              <strong class="font-bold text-[11px] block">[SEQUENCE DETECTION: ${s.pattern_id}] ${s.pattern_name}</strong>
+              <p class="text-[11px] mt-0.5">${s.description} (Risk Delta: +${s.risk_score_delta})</p>
+            </div>
+          `;
+        });
+      }
+
+      const ai = data.ai_evaluation || {};
+      const iforest = ai.isolation_forest || {};
+      aiContainer.innerHTML += `
+        <div class="p-2.5 bg-indigo-50 text-indigo-900 rounded-lg border border-indigo-200 space-y-1">
+          <strong class="font-bold text-[11px] block">Isolation Forest ML Module Status: ${iforest.status || 'AVAILABLE'}</strong>
+          <p class="text-[11px]">Decision Value: <strong>${iforest.decision_value !== undefined ? iforest.decision_value : 'N/A'}</strong> | Anomaly Score: <strong>${iforest.score !== undefined ? iforest.score : (100 - data.trust_score)}/100</strong></p>
+          <p class="text-[10px] text-indigo-700">Multi-Feature Centroid Distance: ${ai.anomaly_probability_pct}% | Classification: ${ai.classification}</p>
+        </div>
+      `;
+    }
 
     let activeScenario = 'clean';
 

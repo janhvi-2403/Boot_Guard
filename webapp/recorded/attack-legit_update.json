@@ -1,0 +1,1 @@
+{"needs_action": true, "message": "This step needs root. Run the command below in the BOSS terminal, then click the scenario again within 2 minutes (or run boss_setup.sh --allow-update-demo once to enable it from the web UI).", "command": "sudo apt-get install --reinstall -y linux-image-6.1.0-51-amd64", "attack_id": "legit_update"}

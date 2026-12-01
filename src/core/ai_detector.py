@@ -7,7 +7,13 @@ Runs entirely offline without cloud dependencies or heavy external libraries.
 """
 
 import math
-from typing import Any, Dict, List, Tuple
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+try:
+    from src.core.ml_model import IsolationForestAnomalyDetector
+except ImportError:
+    IsolationForestAnomalyDetector = None
 
 
 # Baseline profile of legitimate BOSS Linux package updates (e.g., linux-image upgrades).
@@ -191,6 +197,28 @@ def evaluate_behavioural_anomaly(
     else:
         classification = "BENIGN_UPDATE"
 
+    # Query Isolation Forest if available
+    ml_inference_data = {"status": "UNAVAILABLE", "score": None}
+    if IsolationForestAnomalyDetector is not None:
+        try:
+            detector = IsolationForestAnomalyDetector()
+            if detector.is_available():
+                # Score the most critical finding in the session
+                primary_finding = next((f for f in findings if f.get("category") != "UNCHANGED"), findings[0])
+                inf = detector.infer(primary_finding, correlation)
+                ml_inference_data = {
+                    "status": inf.status,
+                    "score": inf.anomaly_score,
+                    "is_anomaly": inf.is_anomaly,
+                    "decision_value": inf.decision_value,
+                    "details": inf.details,
+                    "top_features": inf.top_feature_contributions
+                }
+                if inf.is_anomaly:
+                    contributions["Isolation Forest Machine Learning Anomaly Score"] = float(inf.anomaly_score)
+        except Exception:
+            pass
+
     # Radar metrics for visualization (0.0 to 1.0 scale)
     radar = {
         "Integrity Deviation": min(1.0, (features["modified_files"] * 0.4) + (features["deleted_files"] * 0.5)),
@@ -208,6 +236,7 @@ def evaluate_behavioural_anomaly(
         "confidence": 0.94 if (anomaly_prob_pct > 80 or anomaly_prob_pct < 20) else 0.82,
         "feature_contributions": contributions,
         "radar_metrics": radar,
+        "isolation_forest": ml_inference_data,
         "summary": (
             f"High-confidence behavioural anomaly ({anomaly_prob_pct}% probability). "
             f"Event sequence diverges from standard BOSS Linux update patterns."

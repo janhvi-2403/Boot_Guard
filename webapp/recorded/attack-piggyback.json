@@ -1,0 +1,1 @@
+{"needs_action": true, "message": "No boot-package transaction in the last 2 minutes. Run 'Legitimate Kernel Re-install' first, then this attack within ~60 s.", "command": null, "attack_id": "piggyback"}

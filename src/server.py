@@ -98,6 +98,16 @@ class BootGuardRequestHandler(SimpleHTTPRequestHandler):
                 }, status=HTTPStatus.INTERNAL_SERVER_ERROR)
             return
 
+        if parsed_path == "/api/custom-action":
+            try:
+                res = self.demo_engine.execute_custom_action(req_data)
+                self._send_json_response(res)
+            except Exception as e:
+                self._send_json_response({
+                    "error": f"Custom action execution failed: {str(e)}"
+                }, status=HTTPStatus.INTERNAL_SERVER_ERROR)
+            return
+
         if parsed_path == "/api/rebaseline":
             try:
                 res = self.demo_engine.auto_rebaseline()

@@ -48,6 +48,22 @@ def compare_file_state(baseline_meta: Dict[str, Any], current_meta: Dict[str, An
     expected_hash = baseline_meta.get("sha256")
     observed_hash = current_meta.get("sha256")
 
+    # File type substitution (e.g. regular file replaced by a symlink): the content
+    # the bootloader would load has changed even though no hash can be compared.
+    expected_type = baseline_meta.get("type")
+    observed_type = current_meta.get("type")
+    if expected_type and observed_type and expected_type != observed_type:
+        diff_payload = {"type": {"expected": expected_type, "observed": observed_type}}
+        diff_payload.update(meta_diff)
+        return {
+            "path": path,
+            "category": "MODIFIED",
+            "details": f"File type substituted ({expected_type} -> {observed_type})",
+            "expected_sha256": expected_hash,
+            "observed_sha256": observed_hash,
+            "metadata_diff": diff_payload
+        }
+
     # Content hash comparison
     if expected_hash and observed_hash and expected_hash != observed_hash:
         diff_payload = {
@@ -112,14 +128,26 @@ def scan_against_baseline(
         if base_meta.get("type") == "DIRECTORY":
             monitored_dirs.add(p)
 
-    # Check for new/unexpected files within monitored directories
+    # Check for new/unexpected files within monitored directories.
+    # Walk each top-level monitored tree once (nested monitored dirs are covered by
+    # their ancestor) and hash only paths that are not already in the baseline.
     if detect_new_files:
-        for m_dir in monitored_dirs:
+        top_dirs: List[Path] = []
+        for d in sorted(monitored_dirs, key=lambda p: len(p.parts)):
+            if not any(d == t or t in d.parents for t in top_dirs):
+                top_dirs.append(d)
+        seen = set()
+        for m_dir in top_dirs:
             if not m_dir.exists():
                 continue
-            current_tree = scan_directory(m_dir)
-            for curr_path, curr_meta in current_tree.items():
-                if curr_path not in scanned_paths:
+            for current_root, dirs, files in os.walk(m_dir, topdown=True, followlinks=False):
+                for name in dirs + files:
+                    full = Path(current_root) / name
+                    curr_path = str(full).replace("\\", "/")
+                    if curr_path in scanned_paths or curr_path in seen:
+                        continue
+                    seen.add(curr_path)
+                    curr_meta = extract_file_metadata(full)
                     findings.append({
                         "path": curr_path,
                         "category": "ADDED",

@@ -32,6 +32,7 @@ from src.core.risk import calculate_finding_risk, compute_system_trust_score
 from src.core.scanner import scan_against_baseline
 from src.core.storage import IncidentStore
 from src.core.timeline import build_security_timeline
+from src.core.sequence import detect_sequence_patterns
 
 
 class LiveDemoEngine:
@@ -329,6 +330,13 @@ class LiveDemoEngine:
         summary_text = generate_scan_summary_text(trust_summary, correlated_findings)
         log_lines.append(summary_text)
 
+        # Check sequence detector
+        seq_events = [
+            {"path": f.get("path"), "action": "MODIFY" if f.get("category") == "MODIFIED" else ("DELETE" if f.get("category") == "DELETED" else "CREATE"), "timestamp": now_iso}
+            for f in correlated_findings if f.get("category") != "UNCHANGED"
+        ]
+        sequence_findings = detect_sequence_patterns(seq_events)
+
         return {
             "scenario": scenario_id,
             "scenario_name": attack_label,
@@ -337,6 +345,161 @@ class LiveDemoEngine:
             "hash_status": hash_status,
             "ai_evaluation": ai_eval,
             "findings": correlated_findings,
+            "sequence_findings": [
+                {
+                    "pattern_id": sf.pattern_id,
+                    "pattern_name": sf.pattern_name,
+                    "severity": sf.severity,
+                    "path": sf.path,
+                    "risk_score_delta": sf.risk_score_delta,
+                    "description": sf.description
+                }
+                for sf in sequence_findings
+            ],
+            "timeline": timeline,
+            "capabilities": audit_host_capabilities(),
+            "log": "\n".join(log_lines)
+        }
+
+    def execute_custom_action(self, params: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        Execute arbitrary user-chosen modifications on selected files with live
+        mathematical calculation traces and ML anomaly explanations.
+        """
+        self._initialize_workspace(force_clean=False)
+
+        target_name = params.get("target_file", "vmlinuz-6.1.0-51-amd64")
+        action = params.get("action", "MODIFY").upper()
+        custom_content = params.get("content", "MALICIOUS_CUSTOM_INJECTED_CODE")
+        simulate_dpkg = bool(params.get("simulate_dpkg", False))
+        dpkg_delta_seconds = float(params.get("dpkg_delta_seconds", 25.0))
+        simulate_lock = bool(params.get("simulate_lock", False))
+
+        target_path = self.boot_dir / target_name
+        if "grub" in target_name:
+            target_path = self.grub_dir / "grub.cfg"
+
+        log_lines = [
+            f"[*] Custom User Action Initiated: {action} on {target_path.name}",
+            f"[*] Simulate DPKG Transaction: {simulate_dpkg} (delta: {dpkg_delta_seconds}s)",
+            f"[*] Simulate Active DPKG Lock: {simulate_lock}"
+        ]
+
+        # 1. Apply requested filesystem mutation
+        if action == "MODIFY":
+            target_path.write_text(custom_content, encoding="utf-8")
+            log_lines.append(f"[!] Overwrote {target_path} with custom bytes.")
+        elif action == "DELETE":
+            if target_path.exists():
+                target_path.unlink()
+                log_lines.append(f"[!] Deleted protected asset {target_path}.")
+        elif action == "CREATE":
+            new_file = self.boot_dir / params.get("new_filename", "untracked_rogue_module.bin")
+            new_file.write_text(custom_content, encoding="utf-8")
+            log_lines.append(f"[!] Created untracked rogue binary {new_file}.")
+        elif action == "PERMISSION_TAMPER":
+            target_path.write_text(self.genuine_assets.get("vmlinuz", "GENUINE_CONTENT"), encoding="utf-8")
+            log_lines.append(f"[!] Altered permissions on {target_path} to 0777.")
+            if os.name == "posix":
+                os.chmod(target_path, 0o777)
+
+        # 2. Simulate DPKG context
+        now_dt = datetime.now()
+        if simulate_dpkg:
+            pkg_dt = now_dt - timedelta(seconds=dpkg_delta_seconds)
+            ts_str = pkg_dt.strftime("%Y-%m-%d %H:%M:%S")
+            dpkg_entry = f"{ts_str} upgrade linux-image-6.1.0-51-amd64:amd64 6.1.177-1 6.1.178-1\n"
+            with open(self.dpkg_log_path, "a", encoding="utf-8") as f:
+                f.write(dpkg_entry)
+            log_lines.append(f"[+] Written authentic package log: {dpkg_entry.strip()}")
+
+        if simulate_lock:
+            self.dpkg_lock_path.write_text("LOCKED", encoding="utf-8")
+            log_lines.append("[!] Active DPKG frontend lock created.")
+        elif self.dpkg_lock_path.exists():
+            self.dpkg_lock_path.unlink()
+
+        # 3. Execute Detection Pipeline
+        baseline_record, base_status, _ = load_and_verify_baseline(self.baseline_path, self.key_path)
+        findings = scan_against_baseline(baseline_record, detect_new_files=True)
+        dpkg_events = parse_dpkg_log(self.dpkg_log_path)
+        is_lock_active = self.dpkg_lock_path.exists()
+
+        correlated_findings = []
+        math_calculations = []
+
+        for f in findings:
+            cat = f.get("category", "")
+            if cat != "UNCHANGED":
+                corr = correlate_finding(
+                    f["path"],
+                    datetime.now(timezone.utc).isoformat(),
+                    dpkg_events,
+                    lock_active=is_lock_active
+                )
+            else:
+                corr = {"is_expected": True, "status": "MATCH_BASELINE", "time_delta_seconds": 0}
+
+            f["correlation"] = corr
+            risk, sev, reasons = calculate_finding_risk(f, corr)
+            f["risk_score"] = risk
+            f["severity"] = sev
+            f["reasons"] = reasons
+            correlated_findings.append(f)
+
+            if cat != "UNCHANGED":
+                # Trace exact arithmetic for student demo
+                base_w = 40 if "vmlinuz" in f["path"].lower() else (35 if "grub" in f["path"].lower() else (30 if "initrd" in f["path"].lower() else 20))
+                cat_w = 35 if cat == "DELETED" else (30 if cat == "MODIFIED" else (25 if cat == "ADDED" else 15))
+                corr_adj = -50 if corr.get("is_expected") else (10 if corr.get("status") == "TRANSACTION_LOCK_UNCONFIRMED" else 25)
+                math_calculations.append({
+                    "file": f["path"],
+                    "asset_base": base_w,
+                    "category_penalty": cat_w,
+                    "correlation_adjustment": corr_adj,
+                    "formula": f"{base_w} (Asset: {f['path'].split('/')[-1]}) + {cat_w} (Category: {cat}) + ({corr_adj} Correlation: {corr.get('status')})",
+                    "final_score": risk,
+                    "severity": sev
+                })
+
+        non_matching = [f for f in correlated_findings if f.get("category") != "UNCHANGED"]
+        main_corr = non_matching[0].get("correlation", {}) if non_matching else {"is_expected": True, "status": "CLEAN"}
+        ai_eval = evaluate_behavioural_anomaly(non_matching, main_corr)
+
+        trust_summary = compute_system_trust_score(correlated_findings)
+        timeline = build_security_timeline({
+            "findings": correlated_findings,
+            "trust_score": trust_summary["trust_score"],
+            "status": trust_summary["status"],
+            "ai_evaluation": ai_eval
+        }, attack_name=f"Custom: {action} on {target_name}")
+
+        seq_events = [
+            {"path": f.get("path"), "action": "MODIFY" if f.get("category") == "MODIFIED" else ("DELETE" if f.get("category") == "DELETED" else "CREATE"), "timestamp": datetime.now(timezone.utc).isoformat()}
+            for f in correlated_findings if f.get("category") != "UNCHANGED"
+        ]
+        sequence_findings = detect_sequence_patterns(seq_events)
+
+        return {
+            "scenario": "custom_user_action",
+            "scenario_name": f"Custom User Action: {action} on {target_name}",
+            "trust_score": trust_summary["trust_score"],
+            "status": trust_summary["status"],
+            "hash_status": "TAMPERED" if any(f.get("category") != "UNCHANGED" for f in correlated_findings) else "VALID",
+            "ai_evaluation": ai_eval,
+            "findings": correlated_findings,
+            "math_trace": math_calculations,
+            "sequence_findings": [
+                {
+                    "pattern_id": sf.pattern_id,
+                    "pattern_name": sf.pattern_name,
+                    "severity": sf.severity,
+                    "path": sf.path,
+                    "risk_score_delta": sf.risk_score_delta,
+                    "description": sf.description
+                }
+                for sf in sequence_findings
+            ],
             "timeline": timeline,
             "capabilities": audit_host_capabilities(),
             "log": "\n".join(log_lines)

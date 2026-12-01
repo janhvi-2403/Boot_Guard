@@ -23,6 +23,7 @@ from src.core.explain import generate_scan_summary_text
 from src.core.risk import calculate_finding_risk, compute_system_trust_score
 from src.core.scanner import scan_against_baseline
 from src.core.storage import IncidentStore
+from src.core.ml_model import IsolationForestAnomalyDetector, DEFAULT_MODEL_PATH, DEFAULT_METADATA_PATH
 
 
 def cmd_keygen(args):
@@ -92,7 +93,13 @@ def cmd_scan(args):
     session_id = f"scan-{uuid.uuid4().hex[:8]}"
 
     payload, status, err = load_and_verify_baseline(base_path, key_path)
-    if status not in ("VALID", "KEY_MISSING"):
+    if status == "KEY_MISSING":
+        # Fail closed: without the key the baseline cannot be authenticated, so an
+        # attacker could forge baseline hashes and delete the key to hide tampering.
+        print(f"[!] Cannot perform scan: signing key unavailable, baseline cannot be authenticated ({err})", file=sys.stderr)
+        print("[!] Possible tampering: restore the key from secure storage or re-create a trusted baseline.", file=sys.stderr)
+        return 1
+    if status != "VALID":
         print(f"[!] Cannot perform scan: baseline is invalid ({status}: {err})", file=sys.stderr)
         return 1
 
@@ -172,6 +179,63 @@ def cmd_report(args):
             for r in f.get("reasons", []):
                 print(f"    - {r}")
     return 0
+
+
+def cmd_train_ml(args):
+    model_path = Path(args.model)
+    metadata_path = Path(args.metadata)
+    data_path = Path(args.data) if args.data else None
+
+    print(f"[*] Initializing Isolation Forest model training pipeline...")
+    detector = IsolationForestAnomalyDetector(model_path=model_path, metadata_path=metadata_path)
+
+    observations = []
+    if data_path and data_path.is_file():
+        print(f"[*] Reading observations from {data_path}...")
+        try:
+            with open(data_path, "r", encoding="utf-8") as f:
+                for line in f:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    record = json.loads(line)
+                    finding = record.get("finding", record)
+                    corr = record.get("correlation", {})
+                    observations.append((finding, corr))
+        except Exception as e:
+            print(f"[!] Error parsing dataset: {e}", file=sys.stderr)
+            return 1
+    else:
+        print("[*] Generating reference training telemetry from baseline system profiles...")
+        # Synthesize legitimate administrative patterns for calibration
+        now = datetime.now(timezone.utc).isoformat()
+        for i in range(15):
+            finding = {
+                "category": "MODIFIED" if i % 3 == 0 else "UNCHANGED",
+                "path": f"/boot/vmlinuz-6.1.0-5{i}-amd64",
+                "risk_score": 10 if i % 3 == 0 else 0,
+                "timestamp": now,
+                "metadata_diff": {"size_change": 1024} if i % 3 == 0 else {}
+            }
+            corr = {
+                "is_expected": True,
+                "status": "EXPECTED_PACKAGE_UPDATE",
+                "matched_package": "linux-image-6.1.0-amd64",
+                "time_delta_seconds": 15.0 + i
+            }
+            observations.append((finding, corr))
+
+    try:
+        meta = detector.train(observations, contamination=args.contamination)
+        print(f"[+] Isolation Forest trained successfully on {meta['training_samples']} samples!")
+        print(f"    Model saved to: {model_path}")
+        print(f"    Metadata saved to: {metadata_path}")
+        print(f"    Feature vector dimension: {meta['feature_count']}")
+        print(f"    Decision score bounds: [{meta['decision_bounds']['min']:.4f}, {meta['decision_bounds']['max']:.4f}]")
+        return 0
+    except Exception as e:
+        print(f"[!] Training failed: {e}", file=sys.stderr)
+        return 1
 
 
 def cmd_dashboard(args):
@@ -269,6 +333,14 @@ def main():
     p_rep.add_argument("--limit", type=int, default=20, help="Maximum findings to return")
     p_rep.add_argument("--json", action="store_true", help="Output machine-readable JSON")
     p_rep.set_defaults(func=cmd_report)
+
+    # Train ML subcommand
+    p_train = subparsers.add_parser("train-ml", help="Train Isolation Forest anomaly detection model")
+    p_train.add_argument("--data", help="Optional path to training observations JSONL")
+    p_train.add_argument("--model", default=str(DEFAULT_MODEL_PATH), help="Destination joblib model path")
+    p_train.add_argument("--metadata", default=str(DEFAULT_METADATA_PATH), help="Destination metadata JSON path")
+    p_train.add_argument("--contamination", type=float, default=0.05, help="Expected outlier contamination rate")
+    p_train.set_defaults(func=cmd_train_ml)
 
     # Dashboard subcommand
     p_dash = subparsers.add_parser("dashboard", help="Launch interactive security dashboard")

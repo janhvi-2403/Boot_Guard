@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BootGuard · Boot-Chain Security Intelligence for BOSS Linux</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand">
+      <div class="brand-logo">BG</div>
+      <div><b>BootGuard</b><small>Boot-chain security for BOSS</small></div>
+    </div>
+    <nav class="nav" id="nav">
+      <div class="nav-sec">Command</div>
+      <a href="#overview" data-page="overview"><span class="ico">◉</span>Overview</a>
+      <a href="#lab" data-page="lab"><span class="ico">⚔</span>Attack Lab</a>
+      <a href="#realtime" data-page="realtime"><span class="ico">⚡</span>Real-time Monitor</a>
+      <div class="nav-sec">Detection engine</div>
+      <a href="#integrity" data-page="integrity"><span class="ico">#</span>Integrity &amp; Hashing</a>
+      <a href="#correlation" data-page="correlation"><span class="ico">⇄</span>Context Correlation</a>
+      <a href="#risk" data-page="risk"><span class="ico">▲</span>Risk Engine</a>
+      <a href="#ml" data-page="ml"><span class="ico">◈</span>ML Model</a>
+      <div class="nav-sec">Operations</div>
+      <a href="#incidents" data-page="incidents"><span class="ico">☰</span>Incidents &amp; Timeline</a>
+      <a href="#platform" data-page="platform"><span class="ico">⛨</span>Platform Security</a>
+      <a href="#performance" data-page="performance"><span class="ico">◔</span>Performance</a>
+      <a href="#research" data-page="research"><span class="ico">✎</span>Limitations &amp; Roadmap</a>
+    </nav>
+    <div class="side-foot" id="sideFoot">Connecting to BOSS…</div>
+  </aside>
+  <main class="main">
+    <header class="top">
+      <div><h1 id="pageTitle">Overview</h1><div class="sub" id="pageSub"></div></div>
+      <div class="spacer"></div>
+      <span id="modeBadge" class="badge"><span class="dot"></span>Connecting</span>
+    </header>
+    <div class="content" id="content"></div>
+  </main>
+</div>
+<script src="charts.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

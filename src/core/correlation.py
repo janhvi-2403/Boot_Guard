@@ -9,6 +9,30 @@ from typing import Any, Dict, List, Optional, Tuple
 DPKG_LOG_DEFAULT = Path("/var/log/dpkg.log")
 DPKG_LOCK_DEFAULT = Path("/var/lib/dpkg/lock-frontend")
 
+# Packages that legitimately write to the boot chain. Matched on the exact dpkg package
+# name (not a substring), so e.g. "node-set-immediate-shim" or "libgrubby-foo" cannot
+# open a correlation window for an attacker.
+BOOT_PACKAGE_PREFIXES = ("linux-image-", "linux-signed-", "grub-", "grub2-", "shim-", "systemd-boot")
+BOOT_PACKAGE_EXACT = {"grub2", "grub-pc", "grub-efi", "shim", "initramfs-tools", "initramfs-tools-core", "dracut"}
+
+
+def dpkg_event_package(event: Dict[str, Any]) -> str:
+    """Extract the package name from a parsed dpkg.log event."""
+    tokens = str(event.get("details", "")).split()
+    if not tokens:
+        return ""
+    # "status <state> <pkg> <ver>" puts the package second; other actions put it first
+    name = tokens[1] if event.get("action") == "status" and len(tokens) > 1 else tokens[0]
+    return name.split(":")[0].lower()
+
+
+def is_boot_package(name: str) -> bool:
+    return name in BOOT_PACKAGE_EXACT or name.startswith(BOOT_PACKAGE_PREFIXES)
+
+
+def is_boot_package_event(event: Dict[str, Any]) -> bool:
+    return is_boot_package(dpkg_event_package(event))
+
 
 def is_package_manager_active(lock_path: Path = DPKG_LOCK_DEFAULT) -> bool:
     """
@@ -100,16 +124,11 @@ def correlate_finding(
     except (ValueError, TypeError):
         event_dt = datetime.now(timezone.utc)
 
-    # Boot asset keywords
-    boot_pkg_keywords = ["linux-image", "grub", "initramfs-tools", "systemd", "shim"]
-    target_lower = file_path.lower()
-
     # Search for temporal match in dpkg log within correlation window
     for pkg_event in reversed(dpkg_events):
         diff = abs((event_dt - pkg_event["dt"]).total_seconds())
         if diff <= window_seconds:
-            details_lower = pkg_event["details"].lower()
-            if any(k in details_lower for k in boot_pkg_keywords):
+            if is_boot_package_event(pkg_event):
                 return {
                     "status": "EXPECTED_PACKAGE_UPDATE",
                     "confidence": "HIGH",
